@@ -1,0 +1,16 @@
+# Installed programs and speech models (large)
+/.venv/
+/models/
+
+# Your own captions, settings and logs
+/captions/
+/settings.json
+/errors.txt
+
+# Early test clips
+/test/
+/tests/
+
+# Python temporary files
+__pycache__/
+*.pyc
