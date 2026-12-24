@@ -47,7 +47,7 @@ class HomePage(QWidget):
             label("Music mode"),
             InfoButton("Also captions singing, auto-tune and voices under loud music. "
                        "It may write a few words that nobody said."), music))
-        layout.addSpacing(10)
+        layout.addSpacing(6)
         layout.addWidget(self.note)
         layout.addWidget(self.start)
 
