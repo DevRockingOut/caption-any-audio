@@ -7,10 +7,13 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QIcon, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSlider, QComboBox, QHBoxLayout, QLabel,
                                QPushButton, QSizePolicy, QStyle, QStyleOptionButton, QStylePainter,
-                               QToolTip, QWidget)
+                               QToolTip, QVBoxLayout, QWidget)
 
 from . import theme
 from .captionbox import CaptionBox, wrap
+
+MARGIN = 18  # at the left and right of a page
+ICON_INSET = 11  # from the edge of the close button to its cross
 
 
 def round_corners(window):
@@ -25,6 +28,22 @@ def as_page(widget):
     widget.setObjectName("page")
     widget.setAttribute(Qt.WA_StyledBackground)
     widget.setFocusPolicy(Qt.ClickFocus)
+
+
+def page_layout(page, title, bottom=18):
+    """Put the title bar on a page, and return the layout for what goes under it."""
+    as_page(page)
+    # An icon is smaller than its button. Move the last one so that the icon itself, not the
+    # button, ends where the rest of the page does.
+    title.layout().setContentsMargins(MARGIN, 6, MARGIN - ICON_INSET, 0)
+    layout = QVBoxLayout(page)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.setSpacing(12)
+    layout.addWidget(title)
+    content = QVBoxLayout()
+    content.setContentsMargins(MARGIN, 0, MARGIN, bottom)
+    layout.addLayout(content, 1)
+    return content
 
 
 def keyboard_focus_only(window):

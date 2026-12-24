@@ -6,15 +6,7 @@ from PySide6.QtWidgets import QHBoxLayout, QTextEdit, QVBoxLayout, QWidget
 
 from . import theme
 from .widgets import (Bars, BigButton, IconButton, InfoButton, Picture, Preview, TitleBar,
-                      as_page, keyboard_focus_only, label, round_corners)
-
-
-def _page(widget):
-    as_page(widget)
-    layout = QVBoxLayout(widget)
-    layout.setContentsMargins(18, 6, 18, 18)
-    layout.setSpacing(12)
-    return layout
+                      as_page, keyboard_focus_only, label, page_layout, round_corners)
 
 
 def _row(*widgets):
@@ -34,12 +26,12 @@ class HomePage(QWidget):
         self.preview = Preview(settings, box, wallpaper)
         self.start = BigButton("start", "Start captions", "play", on_start)
         self.note = label("", "warning", wordWrap=True, visible=False)
-        layout = _page(self)
-        layout.addWidget(TitleBar(Picture("cc"), "Live captions",
-                                  IconButton("page", "Open the saved captions", on_folder),
-                                  IconButton("gear", "Settings", on_settings),
-                                  IconButton("minimize", "Minimize", on_minimize),
-                                  IconButton("close", "Quit", on_close)))
+        layout = page_layout(self, TitleBar(
+            Picture("cc"), "Live captions",
+            IconButton("page", "Open the saved captions", on_folder),
+            IconButton("gear", "Settings", on_settings),
+            IconButton("minimize", "Minimize", on_minimize),
+            IconButton("close", "Quit", on_close)))
         layout.addWidget(self.preview)
         layout.addStretch()
         layout.addLayout(_row(label("Language"), language))
@@ -70,8 +62,7 @@ class ListeningPage(QWidget):
         self.lines.document().setDocumentMargin(0)
         self.lines.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self._note = label("", "warning", wordWrap=True, visible=False)
-        layout = _page(self)
-        layout.addWidget(self._title)
+        layout = page_layout(self, self._title)
         layout.addWidget(self.lines, 1)
         layout.addWidget(self._note)
         layout.addWidget(BigButton("stop", "Stop captions", "stop", on_stop))
@@ -128,7 +119,7 @@ class MiniWindow(QWidget):
         self._status = label("Listening")
         self._pause = IconButton("pause", "Pause", on_pause)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(17, 6, 8, 10)
+        layout.setContentsMargins(17, 6, 6, 10)
         layout.setSpacing(6)
         layout.addWidget(TitleBar(Picture("cc"), "Live captions",
                                   IconButton("minimize", "Minimize", self.showMinimized, 16),

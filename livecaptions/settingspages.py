@@ -2,11 +2,11 @@
 
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import (QFileDialog, QGridLayout, QHBoxLayout, QLineEdit, QPushButton,
-                               QSlider, QVBoxLayout, QWidget)
+                               QSlider, QWidget)
 
 from . import theme
 from .hotkey import ALT, CONTROL, SHIFT, WINDOWS, is_usable, shortcut_name
-from .widgets import Choice, IconButton, Preview, Switch, TitleBar, as_page, label
+from .widgets import Choice, IconButton, Preview, Switch, TitleBar, label, page_layout
 
 LABELS = 176  # width of the column on the left
 
@@ -45,14 +45,11 @@ class _Page(QWidget):
 
     def __init__(self, title, settings, on_back, on_minimize, on_close):
         super().__init__()
-        as_page(self)
         self._settings = settings
-        self._layout = QVBoxLayout(self)
-        self._layout.setContentsMargins(18, 6, 18, 14)
-        self._layout.setSpacing(12)
-        self._layout.addWidget(TitleBar(IconButton("back", "Back", on_back, 16, 24), title,
-                                        IconButton("minimize", "Minimize", on_minimize),
-                                        IconButton("close", "Quit", on_close)))
+        self._layout = page_layout(self, TitleBar(
+            IconButton("back", "Back", on_back, 16, 24), title,
+            IconButton("minimize", "Minimize", on_minimize),
+            IconButton("close", "Quit", on_close)), bottom=14)
 
     def _set(self, **values):
         for name, value in values.items():
