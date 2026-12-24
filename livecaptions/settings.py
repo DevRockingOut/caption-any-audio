@@ -9,6 +9,7 @@ ROOT = Path(__file__).parents[1]
 SETTINGS_FILE = ROOT / "settings.json"
 CAPTIONS_FOLDER = ROOT / "captions"
 
+PLACES = ("top", "bottom", "left", "right")
 CONTROL_D = (0x0002, ord("D"))  # Windows codes: modifier keys, then the key
 
 
@@ -20,7 +21,7 @@ def _is_place(value):
     if isinstance(value, dict):
         return (isinstance(value.get("screen"), str)
                 and all(_is_number(value.get(side), 0, 1) for side in ("left", "bottom")))
-    return value in ("bottom", "top")
+    return value in PLACES
 
 
 def _is_hotkey(value):
@@ -44,7 +45,7 @@ class Settings:
     music: bool = _switch(False)
     text_size: int = _setting(22, lambda v: type(v) is int and 16 <= v <= 60)  # points
     darkness: int = _setting(90, lambda v: type(v) is int and 0 <= v <= 100)  # percent
-    # "bottom", "top", or where the box was dragged to: the name of the screen, and the
+    # One of PLACES, or where the box was dragged to: the name of the screen, and the
     # box's left and bottom edges as shares of that screen.
     position: str | dict = _setting("bottom", _is_place)
     hotkey: tuple = _setting(CONTROL_D, _is_hotkey)

@@ -1,6 +1,8 @@
 """The black caption box that stays on top of everything else."""
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
+import math
+
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter
 from PySide6.QtWidgets import QApplication, QWidget
 
@@ -19,37 +21,38 @@ def wrap(words, width, measure):
 class CaptionBox(QWidget):
     """Shows the newest two lines, by default near the bottom of the screen that `window` is on.
 
-    Every phrase starts on a new line and the left edge never moves, so words
-    stay in place while more are added.
+    At the left or right side of the screen the lines are shorter, and there are four. Every
+    phrase starts on a new line. The box does not get narrower until it goes away, so words
+    move as little as possible while more are added.
     """
 
-    moved = Signal(dict)  # dragged to a new place, as kept in Settings.position
-
-    SAMPLE = "This is how your captions will look. Et voilà en français."
-    LINES = 2
-    LINE_LENGTH = 45  # average characters
+    SAMPLE = "This is how your captions will look."
+    SHAPE = 45, 2  # average characters in a line, and lines
+    SIDE_SHAPE = 26, 4
     LINGER = 3000  # ms on screen after the last phrase has ended
     FROM_EDGE = 0.08  # share of the screen height, clear of the player's controls
-    VISIBLE = 0.4  # least darkness while it can be dragged; clicks go through a clear box
+    FROM_SIDE = 0.03  # share of the screen width
     FLAGS = (Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
-             | Qt.WindowDoesNotAcceptFocus)
+             | Qt.WindowDoesNotAcceptFocus | Qt.WindowTransparentForInput)
 
     def __init__(self, window, settings):
-        super().__init__(None, self.FLAGS | Qt.WindowTransparentForInput)
+        super().__init__(None, self.FLAGS)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setWindowTitle("Caption box")
         self._window, self._settings = window, settings
-        self._concealed = self._preview = self._unlocked = False
-        self._grabbed = None  # where on the box the mouse took hold of it
+        self._concealed = self._preview = False
         self._finished = self._live = ""
         self._lines = []
+        self._width = 0  # the widest the box has been since it appeared
         self._silence = QTimer(self, singleShot=True, interval=self.LINGER)
         self._silence.timeout.connect(self.clear)
         self.apply_settings()
 
     def apply_settings(self):
-        self.setFont(QFont("Segoe UI", self._settings.text_size))
+        # Not setFont: the app's style sheet would override it.
+        self._font = QFont("Segoe UI", self._settings.text_size)
+        self._width = 0
         self._refresh()
 
     def set_preview(self, on):
@@ -57,12 +60,10 @@ class CaptionBox(QWidget):
         self._preview = on
         self._refresh()
 
-    def set_unlocked(self, on):
-        """Let the mouse drag the box. It shows the sample meanwhile."""
-        self._unlocked, self._grabbed = on, None
-        self.setWindowFlags(self.FLAGS if on else self.FLAGS | Qt.WindowTransparentForInput)
-        self.setCursor(Qt.SizeAllCursor if on else Qt.ArrowCursor)
-        self._refresh()  # changing the flags has hidden it
+    def follow(self, window):
+        """Appear on the screen that `window` is on from now on."""
+        self._window = window
+        self._refresh()
 
     def show_text(self, words, is_final):
         if is_final:
@@ -77,6 +78,7 @@ class CaptionBox(QWidget):
     def clear(self):
         self._silence.stop()
         self._finished = self._live = ""
+        self._width = 0
         self._refresh()
 
     def conceal(self, concealed):
@@ -91,68 +93,89 @@ class CaptionBox(QWidget):
                   if isinstance(place, dict) and screen.name() == place["screen"]]
         return (chosen[0] if chosen else self._window.screen()).geometry()
 
-    def _refresh(self):
-        if self._grabbed is not None:
-            return  # the mouse has it
-        metrics = QFontMetricsF(self.font())
+    def shape(self, place):
+        """The length of a line in average characters, and the number of lines."""
+        return self.SIDE_SHAPE if place in ("left", "right") else self.SHAPE
+
+    def _room(self, place, screen):
+        """The widest a line can be, the space around the text, and the size of a full box."""
+        metrics = QFontMetricsF(self._font)
         margin = metrics.height() * 0.3
+        length, count = self.shape(place)
+        widest = min(metrics.averageCharWidth() * length, screen.width() * 0.9 - 2 * margin)
+        return widest, margin, widest + 2 * margin, metrics.height() * count + margin
+
+    def _corner(self, screen):
+        """Where on the screen the top left corner of a full box goes."""
+        place = self._settings.position
+        _, _, width, height = self._room(place, screen)
+        if isinstance(place, dict):
+            return (max(0, min(screen.width() * place["left"], screen.width() - width)),
+                    max(0, screen.height() * place["bottom"] - height))
+        side = screen.width() * self.FROM_SIDE
+        left = {"left": side, "right": screen.width() - side - width}.get(
+            place, (screen.width() - width) / 2)
+        top = {"top": screen.height() * self.FROM_EDGE,
+               "bottom": screen.height() * (1 - self.FROM_EDGE) - height}.get(
+            place, (screen.height() - height) / 2)
+        return left, top
+
+    def shares(self):
+        """How far right and down a full box is, as shares (0 to 1) of the room it has to move."""
         screen = self._screen()
-        widest = min(metrics.averageCharWidth() * self.LINE_LENGTH, screen.width() * 0.9 - 2 * margin)
+        _, _, width, height = self._room(self._settings.position, screen)
+        left, top = self._corner(screen)
+        return (min(1.0, left / max(1, screen.width() - width)),
+                min(1.0, top / max(1, screen.height() - height)))
+
+    def place_at(self, across, down):
+        """The Settings.position that has these shares, on the screen the app window is on."""
+        screen = self._window.screen()
+        area = screen.geometry()
+        _, _, width, height = self._room(None, area)
+        return {"screen": screen.name(),
+                "left": min(1.0, across * max(0, area.width() - width) / area.width()),
+                "bottom": min(1.0, (down * max(0, area.height() - height) + height) / area.height())}
+
+    def _refresh(self):
+        screen = self._screen()
+        place = self._settings.position
+        widest, margin, _, _ = self._room(place, screen)
+        metrics = QFontMetricsF(self._font)
         lines = [line for phrase in (self._finished, self._live)
                  for line in wrap(phrase, widest, metrics.horizontalAdvance)]
-        if self._unlocked or self._preview and not lines:
-            lines = wrap(self.SAMPLE, widest, metrics.horizontalAdvance)[:self.LINES]
-        self._lines = lines[-self.LINES:]
+        if self._preview and not lines:
+            lines = wrap(self.SAMPLE, widest, metrics.horizontalAdvance)
+        self._lines = lines[-self.shape(place)[1]:]
         if self._concealed or not self._lines:
             self.hide()
             return
         width = max(map(metrics.horizontalAdvance, self._lines)) + 2 * margin
-        height = metrics.height() * len(self._lines) + margin
-        place = self._settings.position
-        left = screen.left() + (screen.width() - widest) / 2 - margin
-        top = screen.top() + screen.height() * self.FROM_EDGE
-        if place == "bottom":
-            top = screen.top() + screen.height() * (1 - self.FROM_EDGE) - height
-        elif place != "top":
-            # The bottom edge stays put. Keep the longest line on the screen.
-            left = screen.left() + screen.width() * place["left"]
-            left = min(left, screen.left() + screen.width() - widest - 2 * margin)
-            top = max(screen.top(), screen.top() + screen.height() * place["bottom"] - height)
-        self.setGeometry(round(left), round(top), round(width) + 1, round(height))
+        width, height = math.ceil(width), round(metrics.height() * len(self._lines) + margin)
+        if self._finished or self._live:
+            self._width = width = max(width, self._width)
+        # The same shares of the room as the preview uses, so that both look alike.
+        across, down = self.shares()
+        left = across * max(0, screen.width() - width)
+        top = down * max(0, screen.height() - height)
+        if place == "top":  # keep the edge itself still when a line is added
+            top = screen.height() * self.FROM_EDGE
+        elif place == "bottom":
+            top = screen.height() * (1 - self.FROM_EDGE) - height
+        self.setGeometry(round(screen.left() + left), round(screen.top() + top),
+                         width, height)
         self.update()
         self.show()
         self.raise_()  # above other windows that also stay on top
 
-    def mousePressEvent(self, event):
-        if self._unlocked and event.button() == Qt.LeftButton:
-            self._grabbed = event.globalPosition().toPoint() - self.pos()
-
-    def mouseMoveEvent(self, event):
-        if self._grabbed is not None:
-            self.move(event.globalPosition().toPoint() - self._grabbed)
-
-    def mouseReleaseEvent(self, event):
-        if self._grabbed is None or event.button() != Qt.LeftButton:
-            return
-        self._grabbed = None
-        box = self.geometry()
-        screen = QApplication.screenAt(box.center()) or self._window.screen()
-        area = screen.geometry()
-        self.moved.emit({
-            "screen": screen.name(),
-            "left": min(max((box.left() - area.left()) / area.width(), 0), 1),
-            "bottom": min(max((box.top() + box.height() - area.top()) / area.height(), 0), 1)})
-
     def paintEvent(self, event):
-        metrics = QFontMetricsF(self.font())
+        metrics = QFontMetricsF(self._font)
         margin = metrics.height() * 0.3
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
+        painter.setFont(self._font)
         painter.setPen(Qt.NoPen)
-        darkness = self._settings.darkness / 100
-        if self._unlocked:
-            darkness = max(darkness, self.VISIBLE)
-        painter.setBrush(QColor.fromRgbF(0, 0, 0, darkness))
+        painter.setBrush(QColor.fromRgbF(0, 0, 0, self._settings.darkness / 100))
         painter.drawRoundedRect(QRectF(self.rect()), 6, 6)
         shadow = metrics.height() / 25  # keeps the words readable when the box is nearly clear
         for color, offset in ((Qt.black, shadow), (Qt.white, 0)):
