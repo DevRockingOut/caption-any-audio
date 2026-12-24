@@ -5,10 +5,10 @@ transcribed on the computer and never uploaded.
 
 ## Start
 
-1. Double-click `Start captions.bat`.
+1. Double-click `Start captions.bat`. The button says "Getting ready…" until the app can listen,
+   which can take up to 20 seconds.
 2. Choose English or French if you know which is coming. Automatic can miss the first words.
-3. Press **Start captions**, then play a video or join a call. Soon after the app opens, the
-   button may say "Getting ready…" for up to 20 seconds.
+3. Press **Start captions**, then play a video or join a call.
 
 A small **Listening** window takes the place of the app window, in the corner of the screen.
 Its square button opens a larger one with the recent lines and **Stop captions**. Minimizing the

@@ -73,7 +73,7 @@ class Window(QStackedWidget):
         self.settings = Settings.load(settings_file)
         self._detector = self._transcriber = None
         self._loading = False
-        self._starting = False  # Start was pressed and the model is not ready yet
+        self._starting = False  # Start was pressed and the app is not listening yet
         # A session lasts from Start to Stop. It has a pipeline except while it is paused.
         self._in_session = False
         self._capture = self._pipeline = self._recorder = None
@@ -105,7 +105,6 @@ class Window(QStackedWidget):
         self._save_settings_soon.timeout.connect(self._save_settings)
 
         self._list_outputs()
-        self._show_state()
         self._load_models()
 
     def _add_pages(self):
@@ -260,11 +259,11 @@ class Window(QStackedWidget):
                 f"Saving to {self._recorder.name}"
                 if self.settings.save_text or self.settings.save_srt else "Saving is off.")
         self._mini.show_state(running, self._saving_problem, details)
-        self._home.start.set_busy("Getting ready…" if self._starting else "")
-        self._language.setEnabled(not self._starting)
+        getting_ready = self._loading or self._starting
+        self._home.start.set_busy("Getting ready…" if getting_ready else "")
         self._output.setEnabled(not self._in_session)
         self._tray_start.setText("Stop captions" if self._in_session else "Start captions")
-        self._tray_start.setEnabled(not self._starting)
+        self._tray_start.setEnabled(not getting_ready)
         self._tray_pause.setText("Pause" if running or not self._in_session else "Resume")
         self._tray_pause.setEnabled(self._in_session)
         self._show_status()
@@ -344,7 +343,7 @@ class Window(QStackedWidget):
     def _load_models(self):
         """This can take up to 20 seconds, so it begins as soon as the app opens."""
         self._loading = True
-        self._show_status()
+        self._show_state()
         threading.Thread(target=self._load, daemon=True).start()
 
     def _load(self):
@@ -358,7 +357,7 @@ class Window(QStackedWidget):
         self._loading = False
         self._detector, self._transcriber = detector, transcriber
         self._apply_to_models()
-        self._show_status()
+        self._show_state()
         if self._starting:
             self._start()
 
@@ -378,14 +377,14 @@ class Window(QStackedWidget):
             self._begin()
 
     def _begin(self):
-        """Start as soon as the model is ready."""
-        if self._starting or self._in_session:
+        """Start listening. If the models could not be loaded, try that again first."""
+        if self._loading or self._starting or self._in_session:
             return
         self._starting = True
         self._show_message("")
         if self._transcriber:
-            QTimer.singleShot(0, self._start)  # once the button has changed
-        elif not self._loading:  # it failed before
+            QTimer.singleShot(50, self._start)  # once the button has changed
+        else:
             self._load_models()
 
     def _start(self):
