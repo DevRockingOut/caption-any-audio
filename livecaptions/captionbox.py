@@ -1,5 +1,7 @@
 """The black caption box that stays on top of everything else."""
 
+import math
+
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter
 from PySide6.QtWidgets import QApplication, QWidget
@@ -19,8 +21,9 @@ def wrap(words, width, measure):
 class CaptionBox(QWidget):
     """Shows the newest two lines, by default near the bottom of the screen that `window` is on.
 
-    At the left or right side of the screen the lines are shorter, and there are four. Every phrase starts on a new line and the left edge never moves, so words stay in place while
-    more are added.
+    At the left or right side of the screen the lines are shorter, and there are four. Every
+    phrase starts on a new line. The box does not get narrower until it goes away, so words
+    move as little as possible while more are added.
     """
 
     SAMPLE = "This is how your captions will look."
@@ -41,6 +44,7 @@ class CaptionBox(QWidget):
         self._concealed = self._preview = False
         self._finished = self._live = ""
         self._lines = []
+        self._width = 0  # the widest the box has been since it appeared
         self._silence = QTimer(self, singleShot=True, interval=self.LINGER)
         self._silence.timeout.connect(self.clear)
         self.apply_settings()
@@ -48,6 +52,7 @@ class CaptionBox(QWidget):
     def apply_settings(self):
         # Not setFont: the app's style sheet would override it.
         self._font = QFont("Segoe UI", self._settings.text_size)
+        self._width = 0
         self._refresh()
 
     def set_preview(self, on):
@@ -73,6 +78,7 @@ class CaptionBox(QWidget):
     def clear(self):
         self._silence.stop()
         self._finished = self._live = ""
+        self._width = 0
         self._refresh()
 
     def conceal(self, concealed):
@@ -99,27 +105,26 @@ class CaptionBox(QWidget):
         widest = min(metrics.averageCharWidth() * length, screen.width() * 0.9 - 2 * margin)
         return widest, margin, widest + 2 * margin, metrics.height() * count + margin
 
-    def _corner(self, screen, height):
-        """Where on the screen the top left corner of a box of this height goes."""
+    def _corner(self, screen):
+        """Where on the screen the top left corner of a full box goes."""
         place = self._settings.position
-        _, _, full_width, full_height = self._room(place, screen)
+        _, _, width, height = self._room(place, screen)
         if isinstance(place, dict):
-            # The bottom edge stays put. Keep the longest line on the screen.
-            return (max(0, min(screen.width() * place["left"], screen.width() - full_width)),
+            return (max(0, min(screen.width() * place["left"], screen.width() - width)),
                     max(0, screen.height() * place["bottom"] - height))
         side = screen.width() * self.FROM_SIDE
-        left = {"left": side, "right": screen.width() - side - full_width}.get(
-            place, (screen.width() - full_width) / 2)
+        left = {"left": side, "right": screen.width() - side - width}.get(
+            place, (screen.width() - width) / 2)
         top = {"top": screen.height() * self.FROM_EDGE,
                "bottom": screen.height() * (1 - self.FROM_EDGE) - height}.get(
-            place, (screen.height() - full_height) / 2)
+            place, (screen.height() - height) / 2)
         return left, top
 
     def shares(self):
         """How far right and down a full box is, as shares (0 to 1) of the room it has to move."""
         screen = self._screen()
         _, _, width, height = self._room(self._settings.position, screen)
-        left, top = self._corner(screen, height)
+        left, top = self._corner(screen)
         return (min(1.0, left / max(1, screen.width() - width)),
                 min(1.0, top / max(1, screen.height() - height)))
 
@@ -146,10 +151,19 @@ class CaptionBox(QWidget):
             self.hide()
             return
         width = max(map(metrics.horizontalAdvance, self._lines)) + 2 * margin
-        height = metrics.height() * len(self._lines) + margin
-        left, top = self._corner(screen, height)
+        width, height = math.ceil(width), round(metrics.height() * len(self._lines) + margin)
+        if self._finished or self._live:
+            self._width = width = max(width, self._width)
+        # The same shares of the room as the preview uses, so that both look alike.
+        across, down = self.shares()
+        left = across * max(0, screen.width() - width)
+        top = down * max(0, screen.height() - height)
+        if place == "top":  # keep the edge itself still when a line is added
+            top = screen.height() * self.FROM_EDGE
+        elif place == "bottom":
+            top = screen.height() * (1 - self.FROM_EDGE) - height
         self.setGeometry(round(screen.left() + left), round(screen.top() + top),
-                         round(width) + 1, round(height))
+                         width, height)
         self.update()
         self.show()
         self.raise_()  # above other windows that also stay on top

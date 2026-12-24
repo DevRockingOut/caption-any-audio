@@ -253,6 +253,8 @@ class Preview(QWidget):
     dragged = Signal(float, float)  # shares of the room it has to move, as in CaptionBox.shares
 
     SIZE = 16 / 22  # pixels here for each point on the screen
+    WIDTH = 530
+    TALLEST = 0.7  # height as a share of the width, in case the screen is upright
 
     def __init__(self, settings, box, wallpaper, draggable=False):
         super().__init__()
@@ -260,10 +262,14 @@ class Preview(QWidget):
         self._wallpaper = wallpaper
         wallpaper.changed.connect(self.update)
         self._grabbed = None
-        self.setMinimumHeight(150)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.setMouseTracking(draggable)
         self.setAccessibleName("Preview of the captions")
+
+    def fit(self, screen):
+        """Take the shape of the screen, so that places on both correspond."""
+        shape = screen.geometry()
+        self.setFixedHeight(round(self.WIDTH * min(shape.height() / shape.width(), self.TALLEST)))
 
     def showEvent(self, event):
         super().showEvent(event)

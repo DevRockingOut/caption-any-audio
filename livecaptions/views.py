@@ -40,7 +40,8 @@ class HomePage(QWidget):
                                   IconButton("gear", "Settings", on_settings),
                                   IconButton("minimize", "Minimize", on_minimize),
                                   IconButton("close", "Quit", on_close)))
-        layout.addWidget(self.preview, 1)
+        layout.addWidget(self.preview)
+        layout.addStretch()
         layout.addLayout(_row(label("Language"), language))
         layout.addLayout(_row(
             label("Music mode"),

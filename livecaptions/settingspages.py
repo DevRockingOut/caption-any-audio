@@ -73,9 +73,9 @@ class SettingsPage(_Page):
     def __init__(self, settings, box, wallpaper, output, on_more, on_back, on_minimize,
                  on_close):
         super().__init__("Settings", settings, on_back, on_minimize, on_close)
-        self._preview = Preview(settings, box, wallpaper, draggable=True)
-        self._preview.setToolTip("Drag the caption to where you want it.")
-        self._preview.dragged.connect(lambda x, y: self._set(position=box.place_at(x, y)))
+        self.preview = Preview(settings, box, wallpaper, draggable=True)
+        self.preview.setToolTip("Drag the caption to where you want it.")
+        self.preview.dragged.connect(lambda x, y: self._set(position=box.place_at(x, y)))
 
         self._text_size = QSlider(Qt.Horizontal, minimum=16, maximum=60, value=settings.text_size)
         self._text_size.setAccessibleName("Text size")
@@ -127,7 +127,7 @@ class SettingsPage(_Page):
         more.clicked.connect(on_more)
         self.status = label("", "muted")
 
-        self._layout.addWidget(self._preview, 1)
+        self._layout.addWidget(self.preview)
         self._layout.addLayout(rows)
         self._layout.addWidget(more)
         self._layout.addWidget(self.status)
@@ -138,7 +138,7 @@ class SettingsPage(_Page):
             chosen = self._settings.position == place
             button.setChecked(chosen)
             button.setIcon(theme.icon(place, theme.INK if chosen else theme.SOFT, 24))
-        self._preview.update()
+        self.preview.update()
 
 
 class MorePage(_Page):

@@ -61,13 +61,14 @@ class Signals(QObject):
 
 
 class Window(QStackedWidget):
+    WIDTH, LEAST_HEIGHT = 566, 532
+
     def __init__(self, settings_file=SETTINGS_FILE):
         super().__init__(None)
         self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint | Qt.WindowMinimizeButtonHint
                             | Qt.WindowSystemMenuHint)
         self.setAttribute(Qt.WA_ShowWithoutActivating)  # open() activates it
         self.setWindowTitle("Live captions")
-        self.setFixedSize(566, 532)
         self._settings_file = settings_file
         self.settings = Settings.load(settings_file)
         self._detector = self._transcriber = None
@@ -187,6 +188,7 @@ class Window(QStackedWidget):
             self._present()
 
     def _present(self):
+        self._fit()  # it may be on another screen now
         other = self if self._current is self._mini else self._mini
         if self._current is self._mini:
             self._mini.place(self.screen())
@@ -196,8 +198,19 @@ class Window(QStackedWidget):
 
     def _go(self, page):
         self.setCurrentWidget(page)
+        self._fit()
         page.setFocus()
         self._show_sample()
+
+    def _fit(self):
+        """Be as tall as the page needs."""
+        for page in (self._home, self._settings_page):
+            page.preview.fit(self.screen())
+        layout = self.currentWidget().layout()
+        layout.activate()
+        needed = (layout.totalHeightForWidth(self.WIDTH) if layout.hasHeightForWidth()
+                  else layout.totalSizeHint().height())
+        self.setFixedSize(self.WIDTH, max(self.LEAST_HEIGHT, needed))
 
     def _show_sample(self):
         """The caption box shows a sample while the settings can be seen."""
@@ -255,6 +268,7 @@ class Window(QStackedWidget):
         self._tray_pause.setText("Pause" if running or not self._in_session else "Resume")
         self._tray_pause.setEnabled(self._in_session)
         self._show_status()
+        self._fit()
 
     def _show_status(self):
         words = "Loading the speech model" if self._loading else "The speech model is not loaded"
