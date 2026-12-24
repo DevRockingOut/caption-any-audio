@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QHBoxLayout, QTextEdit, QVBoxLayout, QWidget
 
 from . import theme
 from .widgets import (Bars, BigButton, IconButton, InfoButton, Picture, Preview, TitleBar,
-                      as_page, keyboard_focus_only, label, page_layout, round_corners)
+                      as_page, label, page_layout, round_corners, set_up_controls)
 
 
 def _row(*widgets):
@@ -131,7 +131,7 @@ class MiniWindow(QWidget):
         row.addWidget(self._status, 1)
         row.addWidget(self._pause)
         layout.addLayout(row)
-        keyboard_focus_only(self)
+        set_up_controls(self)
         self.setFocus()
 
     def show_state(self, listening, problem, details):

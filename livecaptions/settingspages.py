@@ -20,6 +20,7 @@ class HotkeyField(QLineEdit):
     def __init__(self):
         super().__init__(readOnly=True)
         self.setFocusPolicy(Qt.ClickFocus)
+        self.setCursor(Qt.PointingHandCursor)
 
     def keyPressEvent(self, event):
         held = event.modifiers()

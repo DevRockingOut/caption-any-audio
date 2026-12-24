@@ -46,11 +46,17 @@ def page_layout(page, title, bottom=18):
     return content
 
 
-def keyboard_focus_only(window):
-    """Outline a control only when it is reached with the Tab key, not when it is clicked."""
+def set_up_controls(window):
+    """Show the hand pointer over everything that can be clicked.
+
+    Outline a control only when it is reached with the Tab key, not when it is clicked.
+    """
     for kind in (QAbstractButton, QAbstractSlider, QComboBox):
         for control in window.findChildren(kind):
             control.setFocusPolicy(Qt.TabFocus)
+            control.setCursor(Qt.PointingHandCursor)
+            if kind is QComboBox:
+                control.view().viewport().setCursor(Qt.PointingHandCursor)
 
 
 def label(words, name="label", **options):
@@ -207,7 +213,6 @@ class Switch(QAbstractButton):
         super().__init__(checkable=True, checked=checked)
         self.setAccessibleName(words)
         self.setFixedSize(46, 28)
-        self.setCursor(Qt.PointingHandCursor)
 
     def paintEvent(self, event):
         painter = QPainter(self)

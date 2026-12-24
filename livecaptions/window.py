@@ -26,7 +26,7 @@ from .settingspages import MorePage, SettingsPage
 from .speech import SpeechDetector, Transcriber
 from .views import HomePage, ListeningPage, MiniWindow
 from .wallpaper import Wallpaper
-from .widgets import Choice, Switch, keyboard_focus_only, round_corners
+from .widgets import Choice, Switch, round_corners, set_up_controls
 
 LANGUAGES = {"Automatic": None, "English": "en", "French": "fr"}
 APP_ID = "livecaptions-7fabdfac"
@@ -134,7 +134,7 @@ class Window(QStackedWidget):
             self.addWidget(page)
         for page in (self._settings_page, self._more_page):
             page.changed.connect(self._on_settings_changed)
-        keyboard_focus_only(self)
+        set_up_controls(self)
         self._home.setFocus()
 
     def _add_tray_icon(self):
