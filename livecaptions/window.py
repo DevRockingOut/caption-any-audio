@@ -207,9 +207,7 @@ class Window(QStackedWidget):
             page.preview.fit(self.screen())
         layout = self.currentWidget().layout()
         layout.activate()
-        needed = (layout.totalHeightForWidth(self.WIDTH) if layout.hasHeightForWidth()
-                  else layout.totalSizeHint().height())
-        self.setFixedSize(self.WIDTH, max(self.LEAST_HEIGHT, needed))
+        self.setFixedSize(self.WIDTH, max(self.LEAST_HEIGHT, layout.totalSizeHint().height()))
 
     def _show_sample(self):
         """The caption box shows a sample while the settings can be seen."""

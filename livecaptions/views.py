@@ -5,8 +5,8 @@ from PySide6.QtGui import QColor, QTextBlockFormat, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import QHBoxLayout, QTextEdit, QVBoxLayout, QWidget
 
 from . import theme
-from .widgets import (Bars, BigButton, IconButton, InfoButton, Picture, Preview, TitleBar,
-                      as_page, label, page_layout, round_corners, set_up_controls)
+from .widgets import (CONTENT, Bars, BigButton, IconButton, InfoButton, Note, Picture, Preview,
+                      TitleBar, as_page, label, page_layout, round_corners, set_up_controls)
 
 
 def _row(*widgets):
@@ -25,7 +25,8 @@ class HomePage(QWidget):
         super().__init__()
         self.preview = Preview(settings, box, wallpaper)
         self.start = BigButton("start", "Start captions", "play", on_start)
-        self.note = label("", "warning", wordWrap=True, visible=False)
+        self.note = Note("warning", CONTENT)
+        self.note.hide()
         layout = page_layout(self, TitleBar(
             Picture("cc"), "Live captions",
             IconButton("page", "Open the saved captions", on_folder),
@@ -60,7 +61,8 @@ class ListeningPage(QWidget):
         self.lines.setPlaceholderText("Finished phrases appear here.")
         self.lines.document().setDocumentMargin(0)
         self.lines.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        self._note = label("", "warning", wordWrap=True, visible=False)
+        self._note = Note("warning", CONTENT)
+        self._note.hide()
         layout = page_layout(self, self._title)
         layout.addWidget(self.lines, 1)
         layout.addWidget(self._note)

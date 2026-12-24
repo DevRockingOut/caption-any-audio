@@ -13,7 +13,9 @@ from . import theme
 from .captionbox import CaptionBox, wrap
 
 MARGIN = 18  # at the left and right of a page
+CONTENT = 530  # the width between them
 ICON_INSET = 11  # from the edge of the close button to its cross
+BACK_INSET = 9  # from the edge of the back button to its arrow
 
 
 def round_corners(window):
@@ -33,9 +35,10 @@ def as_page(widget):
 def page_layout(page, title, bottom=18):
     """Put the title bar on a page, and return the layout for what goes under it."""
     as_page(page)
-    # An icon is smaller than its button. Move the last one so that the icon itself, not the
-    # button, ends where the rest of the page does.
-    title.layout().setContentsMargins(MARGIN, 6, MARGIN - ICON_INSET, 0)
+    # An icon is smaller than its button. Move the first and the last one so that the icons
+    # themselves, not the buttons, line up with the edges of the page.
+    title.layout().setContentsMargins(MARGIN - (BACK_INSET if title.starts_with_button else 0), 6,
+                                      MARGIN - ICON_INSET, 0)
     layout = QVBoxLayout(page)
     layout.setContentsMargins(0, 0, 0, 0)
     layout.setSpacing(12)
@@ -65,6 +68,27 @@ def label(words, name="label", **options):
     return result
 
 
+class Note(QLabel):
+    """Text that wraps at a fixed width.
+
+    An ordinary QLabel that wraps makes its page's height depend on the width. Qt then refuses
+    to make the window lower than its tallest page, and leaves a part of that page showing.
+    """
+
+    def __init__(self, name, width):
+        super().__init__(wordWrap=True)
+        self.setObjectName(name)
+        self.setFixedWidth(width)
+
+    def hasHeightForWidth(self):
+        return False
+
+    def setText(self, words):
+        super().setText(words)
+        self.ensurePolished()
+        self.setFixedHeight(self.heightForWidth(self.width()))
+
+
 class IconButton(QPushButton):
     def __init__(self, name, words, on_click, size=18, side=32):
         super().__init__()
@@ -86,11 +110,14 @@ class TitleBar(QWidget):
 
     def __init__(self, first, title, *buttons, name="title"):
         super().__init__()
+        self.starts_with_button = isinstance(first, IconButton)
         self.title = label(title, name)
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(7)
         row.addWidget(first)
+        if self.starts_with_button:
+            row.addSpacing(-5)  # there is already room beside the icon
         row.addWidget(self.title, 1)
         for button in buttons:
             row.addWidget(button)
@@ -336,7 +363,7 @@ class Preview(QWidget):
     dragged = Signal(float, float)  # shares of the room it has to move, as in CaptionBox.shares
 
     SIZE = 16 / 22  # pixels here for each point on the screen
-    WIDTH = 530
+    WIDTH = CONTENT
     TALLEST = 0.7  # height as a share of the width, in case the screen is upright
 
     def __init__(self, settings, box, wallpaper, draggable=False):

@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (QFileDialog, QGridLayout, QHBoxLayout, QLineEdit,
 
 from . import theme
 from .hotkey import ALT, CONTROL, SHIFT, WINDOWS, is_usable, shortcut_name
-from .widgets import Choice, IconButton, Preview, Switch, TitleBar, label, page_layout
+from .widgets import CONTENT, Choice, IconButton, Note, Preview, Switch, TitleBar, label, page_layout
 
 LABELS = 176  # width of the column on the left
 
@@ -186,9 +186,7 @@ class MorePage(_Page):
         self._hotkey.listening.connect(pause_hotkey)
         self._hotkey.listening.connect(self._on_listening)
         self._hotkey.pressed.connect(self._on_hotkey)
-        self._hotkey_note = label("", "muted", wordWrap=True)
-        self._hotkey_note.setMinimumHeight(34)
-        self._hotkey_note.setAlignment(Qt.AlignTop)
+        self._hotkey_note = Note("muted", CONTENT - LABELS)
 
         rows = QGridLayout()
         rows.setColumnMinimumWidth(0, LABELS)
