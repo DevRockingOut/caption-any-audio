@@ -7,7 +7,7 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QIcon, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSlider, QComboBox, QHBoxLayout, QLabel,
                                QPushButton, QSizePolicy, QStyle, QStyleOptionButton, QStylePainter,
-                               QToolTip, QVBoxLayout, QWidget)
+                               QVBoxLayout, QWidget)
 
 from . import theme
 from .captionbox import CaptionBox, wrap
@@ -265,24 +265,65 @@ class Choice(QComboBox):
 
 
 class InfoButton(QPushButton):
-    """An "i" that explains something when pointed at or pressed."""
+    """An "i" that explains something in a bubble above it when pointed at, focused or pressed."""
+
+    GAP = 3  # between the bubble and the button
 
     def __init__(self, words):
         super().__init__()
         self.setObjectName("icon")
-        self.setFixedSize(20, 20)
-        self.setToolTip(words)
+        self.setFixedSize(28, 28)
         self.setAccessibleName(words)
-        self.clicked.connect(lambda: QToolTip.showText(
-            self.mapToGlobal(self.rect().bottomLeft()), words, self))
+        self._words, self._bubble = words, None
+        self.clicked.connect(self._explain)
+
+    def _explain(self):
+        page = self.parentWidget()
+        if self._bubble is None:
+            self._bubble = label(self._words, "bubble", parent=page)
+            self._bubble.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self._bubble.adjustSize()
+        center = self.mapTo(page, self.rect().center())
+        left = min(center.x() - self._bubble.width() // 2, page.width() - MARGIN - self._bubble.width())
+        self._bubble.move(max(MARGIN, left), center.y() - self.height() // 2 - self.GAP
+                          - self._bubble.height())
+        self._bubble.raise_()
+        self._bubble.show()
+
+    def _hide(self):
+        if self._bubble:
+            self._bubble.hide()
+
+    def enterEvent(self, event):
+        super().enterEvent(event)
+        self._explain()
+
+    def leaveEvent(self, event):
+        super().leaveEvent(event)
+        self._hide()
+
+    def focusInEvent(self, event):
+        super().focusInEvent(event)
+        self._explain()
+
+    def focusOutEvent(self, event):
+        super().focusOutEvent(event)
+        self._hide()
+
+    def hideEvent(self, event):
+        super().hideEvent(event)
+        self._hide()
 
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
-        painter.setPen(QPen(QColor(theme.WHITE), 1.5) if self.hasFocus() else Qt.NoPen)
+        if self.hasFocus():
+            painter.setPen(QPen(QColor(theme.WHITE), 1.5))
+            painter.drawRoundedRect(QRectF(1, 1, 26, 26), 5, 5)
+        painter.setPen(Qt.NoPen)
         painter.setBrush(QColor(theme.EDGE))
-        painter.drawEllipse(QRectF(1, 1, 18, 18))
-        theme.draw_icon(painter, "info", theme.SOFT, QRectF(3, 3, 14, 14))
+        painter.drawEllipse(QRectF(5, 5, 18, 18))
+        theme.draw_icon(painter, "info", theme.SOFT, QRectF(7, 7, 14, 14))
 
 
 class Preview(QWidget):

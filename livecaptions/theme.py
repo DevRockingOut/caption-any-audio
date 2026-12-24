@@ -25,6 +25,7 @@ QWidget {{ color: {WHITE}; font-family: "Segoe UI"; font-size: 14px; }}
 #miniTitle {{ font-size: 12px; color: {SOFT}; }}
 #label {{ font-weight: 600; }}
 #muted {{ font-size: 12px; color: {MUTED}; }}
+#bubble {{ background: {WHITE}; color: {INK}; border-radius: 6px; padding: 10px 13px; }}
 #warning {{ font-size: 13px; color: {WARNING}; }}
 
 QPushButton {{ background: {PANEL}; border: 2px solid transparent; border-radius: 6px;

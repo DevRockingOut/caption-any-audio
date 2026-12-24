@@ -11,7 +11,7 @@ from .widgets import (Bars, BigButton, IconButton, InfoButton, Picture, Preview,
 
 def _row(*widgets):
     row = QHBoxLayout()
-    row.setSpacing(12)
+    row.setSpacing(8)
     for widget in widgets[:-1]:
         row.addWidget(widget)
     row.addStretch()
@@ -37,8 +37,7 @@ class HomePage(QWidget):
         layout.addLayout(_row(label("Language"), language))
         layout.addLayout(_row(
             label("Music mode"),
-            InfoButton("Also captions singing, auto-tune and voices under loud music. "
-                       "It may write a few words that nobody said."), music))
+            InfoButton("Improves captions when the music is loud"), music))
         layout.addSpacing(8)
         layout.addWidget(self.note)
         layout.addWidget(self.start)
