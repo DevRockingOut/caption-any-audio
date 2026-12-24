@@ -4,9 +4,10 @@ import ctypes
 from ctypes import wintypes
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QIcon, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (QAbstractButton, QAbstractSlider, QComboBox, QHBoxLayout, QLabel,
-                               QPushButton, QSizePolicy, QToolTip, QWidget)
+                               QPushButton, QSizePolicy, QStyle, QStyleOptionButton, QStylePainter,
+                               QToolTip, QWidget)
 
 from . import theme
 from .captionbox import CaptionBox, wrap
@@ -136,9 +137,10 @@ class BigButton(QPushButton):
     """The wide button at the bottom. `set_busy` swaps its icon for a spinner."""
 
     TURNS = 12
+    GAP = 11  # between the icon and the words
 
     def __init__(self, name, words, picture, on_click):
-        super().__init__("  " + words)
+        super().__init__(words)
         self.setObjectName(name)
         self.setFixedHeight(46)
         self.setIconSize(QSize(16, 16))
@@ -152,7 +154,7 @@ class BigButton(QPushButton):
     def set_busy(self, words):
         """Show `words` and a spinner, or go back to normal if there are none."""
         self.setEnabled(not words)
-        self.setText("  " + (words or self._words))
+        self.setText(words or self._words)
         if words:
             self._timer.start()
             self._spin()
@@ -163,6 +165,22 @@ class BigButton(QPushButton):
     def _spin(self):
         self._turn = (self._turn + 1) % self.TURNS
         self.setIcon(theme.icon("spinner", theme.SOFT, 16, self._turn * 360 // self.TURNS))
+
+    def paintEvent(self, event):
+        """Center the icon and the capital letters on the same line, which Qt itself does not."""
+        painter = QStylePainter(self)
+        option = QStyleOptionButton()
+        self.initStyleOption(option)
+        option.text, option.icon = "", QIcon()
+        painter.drawControl(QStyle.CE_PushButton, option)
+        metrics = QFontMetricsF(self.font())
+        side = self.iconSize().width()
+        left = (self.width() - side - self.GAP - metrics.horizontalAdvance(self.text())) / 2
+        middle = self.height() / 2
+        self.icon().paint(painter, round(left), round(middle - side / 2), side, side)
+        painter.setPen(QColor(theme.INK if self.isEnabled() else theme.MUTED))
+        painter.drawText(QPointF(left + side + self.GAP, middle + metrics.capHeight() / 2),
+                         self.text())
 
 
 class Switch(QAbstractButton):
