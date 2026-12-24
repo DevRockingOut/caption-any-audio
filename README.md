@@ -34,8 +34,9 @@ and play the video from the beginning at the same moment, and don't pause either
 ## Settings
 
 The gear at the top opens the text size, the position of the captions, and which sound to listen
-to. Drag the caption in the picture to place it anywhere. A sample on the screen shows the real
-size and place. At the left or right side, captions have up to four short lines.
+to. The picture is your desktop background. Drag the caption in it to place it anywhere. A
+sample on the screen shows the real size and place. At the left or right side, captions have up
+to four short lines.
 
 **More settings** has the darkness of the box, caption speed, saving and its folder, and the
 shortcut. Changes apply at once and are remembered.

@@ -70,9 +70,10 @@ class SettingsPage(_Page):
     PLACES = {"top": "Top of the screen", "bottom": "Bottom of the screen",
               "left": "Left side of the screen", "right": "Right side of the screen"}
 
-    def __init__(self, settings, box, output, on_more, on_back, on_minimize, on_close):
+    def __init__(self, settings, box, wallpaper, output, on_more, on_back, on_minimize,
+                 on_close):
         super().__init__("Settings", settings, on_back, on_minimize, on_close)
-        self._preview = Preview(settings, box, draggable=True)
+        self._preview = Preview(settings, box, wallpaper, draggable=True)
         self._preview.setToolTip("Drag the caption to where you want it.")
         self._preview.dragged.connect(lambda x, y: self._set(position=box.place_at(x, y)))
 

@@ -28,10 +28,10 @@ def _row(*widgets):
 
 
 class HomePage(QWidget):
-    def __init__(self, settings, box, language, music, on_start, on_folder, on_settings,
+    def __init__(self, settings, box, wallpaper, language, music, on_start, on_folder, on_settings,
                  on_minimize, on_close):
         super().__init__()
-        self.preview = Preview(settings, box)
+        self.preview = Preview(settings, box, wallpaper)
         self.start = BigButton("start", "Start captions", "play", on_start)
         self.note = label("", "warning", wordWrap=True, visible=False)
         layout = _page(self)

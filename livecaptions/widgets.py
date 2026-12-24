@@ -244,7 +244,7 @@ class InfoButton(QPushButton):
 
 
 class Preview(QWidget):
-    """A small screen with a sample caption, which can be dragged if `draggable`.
+    """The desktop background with a sample caption, which can be dragged if `draggable`.
 
     The sample has the size, darkness and place that the caption box will have. The text is
     larger than true to scale, so that it can be read.
@@ -253,16 +253,21 @@ class Preview(QWidget):
     dragged = Signal(float, float)  # shares of the room it has to move, as in CaptionBox.shares
 
     SIZE = 16 / 22  # pixels here for each point on the screen
-    WIDTH, HEIGHT, HORIZON = 530, 309, 144  # what the scene is drawn on
 
-    def __init__(self, settings, box, draggable=False):
+    def __init__(self, settings, box, wallpaper, draggable=False):
         super().__init__()
         self._settings, self._box, self._draggable = settings, box, draggable
+        self._wallpaper = wallpaper
+        wallpaper.changed.connect(self.update)
         self._grabbed = None
         self.setMinimumHeight(150)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setMouseTracking(draggable)
         self.setAccessibleName("Preview of the captions")
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._wallpaper.check()
 
     def _font(self):
         font = QFont("Segoe UI")
@@ -306,11 +311,11 @@ class Preview(QWidget):
 
     def paintEvent(self, event):
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
         frame = QPainterPath()
         frame.addRoundedRect(QRectF(self.rect()), 10, 10)
         painter.setClipPath(frame)
-        self._draw_scene(painter)
+        self._wallpaper.draw(painter, self.rect(), self.screen())
         lines, area = self._sample()
         metrics = QFontMetricsF(self._font())
         margin = metrics.height() * 0.4
@@ -330,33 +335,3 @@ class Preview(QWidget):
             for row, line in enumerate(lines):
                 painter.drawText(QPointF(left + offset, area.top() + margin / 2 + metrics.ascent()
                                          + offset + row * metrics.height()), line)
-
-    def _draw_scene(self, painter):
-        """A beach at low tide."""
-        painter.save()
-        painter.setPen(Qt.NoPen)
-        painter.fillRect(self.rect(), QColor("#486b76"))
-        across, down = self.width() / self.WIDTH, self.height() / self.HEIGHT
-        painter.setBrush(QColor("#e9c79a"))
-        painter.drawEllipse(QPointF(386 * across, 91 * down), 34 * down, 34 * down)
-        painter.scale(across, down)
-        hill = QPainterPath(QPointF(0, 129))
-        hill.cubicTo(55, 104, 115, 100, 165, 113)
-        hill.cubicTo(205, 124, 235, 139, 285, self.HORIZON)
-        hill.lineTo(0, self.HORIZON)
-        painter.fillPath(hill, QColor("#27424d"))
-        water, sand = QColor("#6d8d93"), QColor("#8a7a66")
-        painter.fillRect(QRectF(0, self.HORIZON, self.WIDTH, self.HEIGHT - self.HORIZON), water)
-        beach = QPainterPath(QPointF(0, 167))
-        beach.cubicTo(150, 160, 320, 180, 530, 164)
-        beach.lineTo(530, 309)
-        beach.lineTo(0, 309)
-        painter.fillPath(beach, sand)
-        stream = QPainterPath(QPointF(0, 225))
-        stream.cubicTo(90, 224, 130, 208, 235, 210)
-        stream.cubicTo(330, 211, 410, 190, 530, 192)
-        stream.lineTo(530, 218)
-        stream.cubicTo(400, 218, 340, 229, 250, 229)
-        stream.cubicTo(165, 230, 100, 245, 0, 241)
-        painter.fillPath(stream, water)
-        painter.restore()

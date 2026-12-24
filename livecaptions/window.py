@@ -25,6 +25,7 @@ from .settings import CAPTIONS_FOLDER, SETTINGS_FILE, Settings
 from .settingspages import MorePage, SettingsPage
 from .speech import SpeechDetector, Transcriber
 from .views import HomePage, ListeningPage, MiniWindow
+from .wallpaper import Wallpaper
 from .widgets import Choice, Switch, keyboard_focus_only, round_corners
 
 LANGUAGES = {"Automatic": None, "English": "en", "French": "fr"}
@@ -117,12 +118,14 @@ class Window(QStackedWidget):
         self._music = Switch("Music mode", self.settings.music)
         self._music.toggled.connect(self._save_choices)
 
-        self._home = HomePage(self.settings, self._box, self._language, self._music, self._begin,
-                              self._open_folder, self._open_settings, self._minimize, self.quit)
+        self._wallpaper = Wallpaper()
+        self._home = HomePage(self.settings, self._box, self._wallpaper, self._language, self._music,
+                              self._begin, self._open_folder, self._open_settings, self._minimize,
+                              self.quit)
         self._listening = ListeningPage(self._end, self._minimize, self.quit)
         self._settings_page = SettingsPage(
-            self.settings, self._box, self._output, lambda: self._go(self._more_page),
-            self._leave_settings, self._minimize, self.quit)
+            self.settings, self._box, self._wallpaper, self._output,
+            lambda: self._go(self._more_page), self._leave_settings, self._minimize, self.quit)
         self._more_page = MorePage(
             self.settings, self._is_free, self._pause_hotkey,
             lambda: self._go(self._settings_page), self._minimize, self.quit)
@@ -430,6 +433,9 @@ class Window(QStackedWidget):
 
     def _check(self):
         """Once a second."""
+        if (self.currentWidget() in (self._home, self._settings_page) and self.isVisible()
+                and not self._hidden and not self.isMinimized()):
+            self._wallpaper.check()
         if self._capture and not self._capture.is_connected():
             self._on_error("The sound output was disconnected. Start captions to listen again.")
         if self._recorder:
