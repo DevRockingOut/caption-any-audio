@@ -365,7 +365,7 @@ class Window(QStackedWidget):
 
     def _apply_to_models(self):
         if self._detector:
-            self._detector.music = self._transcriber.music = self.settings.music
+            self._detector.music = self.settings.music
             self._transcriber.speed = self.settings.speed
 
     def _toggle(self):

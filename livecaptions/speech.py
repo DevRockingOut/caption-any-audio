@@ -6,14 +6,14 @@ import numpy as np
 import transcribe_cpp
 
 from .audio import RATE
+from .cohere import Cohere
 from .models import MODELS
-from .text import SteadyText, share_found
-from .whisper import Whisper, is_small_talk
+from .text import SteadyText
 
 DETECTOR_MODEL = "silero-vad-v6.2-F32.gguf"
 
 # Seconds of new sound between two readings of the live text.
-SPEEDS = {"accurate": 1.0, "faster": 0.5}
+SPEEDS = {"accurate": 0.5, "faster": 0.25}
 
 
 class SpeechDetector:
@@ -47,13 +47,9 @@ class Transcriber:
 
     Call add() with sound as it arrives and finish() with the complete phrase.
 
-    Whisper has no live mode, so the live text comes from reading the phrase so
+    The model has no live mode, so the live text comes from reading the phrase so
     far again and again. The newest words of a reading are often wrong and the
     punctuation keeps changing, so SteadyText shows only what two readings agree on.
-
-    Under loud music Whisper can write whole sentences that nobody said, but
-    different ones each time. With `music` on, the final text must also resemble
-    the last reading before it.
 
     `speed` is a key of SPEEDS.
     """
@@ -61,9 +57,8 @@ class Transcriber:
     BREATHER = 1.5  # wait at least this many times as long as the last reading took
 
     def __init__(self):
-        self._whisper = Whisper()
-        self.device = self._whisper.device
-        self.music = False
+        self._model = Cohere()
+        self.device = self._model.device
         self.speed = "accurate"
         self.language = None
         self._took = 0.0  # seconds that the last reading for live text lasted
@@ -76,7 +71,6 @@ class Transcriber:
         noise = np.random.default_rng(0).normal(0, 0.01, 8 * RATE).astype(np.float32)
         self.add(noise)
         self.finish(noise)
-        self._whisper.heard = None  # it may have heard words in the noise
 
     def add(self, audio):
         """Return (text so far, seconds of sound still waiting), or None if unchanged."""
@@ -87,21 +81,15 @@ class Transcriber:
             return None
         self._unread = 0.0
         started = time.monotonic()
-        words = self._whisper.read(np.concatenate(self._heard), self.language, self._whisper.heard,
-                                   quick=True)
+        self._live.update(self._model.read(np.concatenate(self._heard), self.language))
         self._took = time.monotonic() - started
-        if not (self.music and is_small_talk(words)):
-            self._last = words
-            self._live.update(words)
         return str(self._live), 0.0
 
     def finish(self, audio):
         """Return the final text of the phrase."""
-        live, last = str(self._live), self._last
-        words = self._whisper.read(audio, self.language, self._whisper.heard)
+        live = str(self._live)
+        words = self._model.read(audio, self.language)
         self.discard()
-        if self.music and (is_small_talk(words) or share_found(last, words) < 0.5):
-            return live
         missed = not words or (len(live) > 40 and len(words) < len(live) / 2)
         return live if missed else words
 
@@ -109,4 +97,3 @@ class Transcriber:
         self._heard = []  # the phrase so far
         self._unread = 0.0  # seconds since the last reading
         self._live = SteadyText()
-        self._last = ""  # the last reading

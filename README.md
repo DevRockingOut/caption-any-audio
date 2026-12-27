@@ -3,7 +3,7 @@
 Captions anything playing on this computer, in English and French. The sound is
 transcribed on the computer and never uploaded.
 
-In this version, Whisper does all of it. While someone speaks it reads the phrase again and
+In this version, Cohere Transcribe does all of it. While someone speaks it reads the phrase again and
 again, and shows a word once two readings agree on it. The finished phrase may still differ a little.
 
 ## Start
@@ -65,7 +65,7 @@ If the app does not open, look in `errors.txt` in this folder.
 
 ## For development
 
-- The `models` folder, here or in a folder above, needs `whisper-large-v3-turbo-Q8_0.gguf`
+- The `models` folder, here or in a folder above, needs `cohere-transcribe-2.0-nano-Q8_0.gguf`
   and `silero-vad-v6.2-F32.gguf`.
 - Install: `.venv\Scripts\python -m pip install -r requirements.txt`
 - Tests: `.venv\Scripts\python -m unittest discover tests`
