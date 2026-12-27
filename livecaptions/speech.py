@@ -6,8 +6,8 @@ import numpy as np
 import transcribe_cpp
 
 from .audio import RATE
-from .cohere import Cohere
 from .models import MODELS
+from .qwen import Qwen
 from .text import SteadyText
 
 DETECTOR_MODEL = "silero-vad-v6.2-F32.gguf"
@@ -57,7 +57,7 @@ class Transcriber:
     BREATHER = 1.5  # wait at least this many times as long as the last reading took
 
     def __init__(self):
-        self._model = Cohere()
+        self._model = Qwen()
         self.device = self._model.device
         self.speed = "accurate"
         self.language = None
