@@ -1,16 +1,14 @@
 """The speech detector and the speech-to-text model. Both run on this computer."""
 
-from pathlib import Path
-
 import numpy as np
 import transcribe_cpp
 
 from .audio import RATE
+from .models import MODELS, load
 from .text import SteadyText, has_english_slips, undo_english_slips
 
-MODELS = Path(__file__).parents[1] / "models"
-SPEECH_MODEL = MODELS / "nemotron-labs-unified-asr-0.6b-Q8_0.gguf"
-DETECTOR_MODEL = MODELS / "silero-vad-v6.2-F32.gguf"
+SPEECH_MODEL = "nemotron-labs-unified-asr-0.6b-Q8_0.gguf"
+DETECTOR_MODEL = "silero-vad-v6.2-F32.gguf"
 
 # How much sound the model waits for before it writes new words: chunk + right.
 # Measured on the laptop on December 23, 2026 with a game running: "faster" got as many live
@@ -33,7 +31,7 @@ class SpeechDetector:
     AUDIBLE = 0.02  # peak level, after boosting
 
     def __init__(self):
-        self._model = transcribe_cpp.Model(DETECTOR_MODEL)
+        self._model = transcribe_cpp.Model(MODELS / DETECTOR_MODEL)
         self._session = self._model.vad_session()
         self.music = False
 
@@ -65,7 +63,7 @@ class Transcriber:
     REREAD_EVERY = RATE  # samples of new sound
 
     def __init__(self):
-        self._model = self._load()
+        self._model = load(SPEECH_MODEL)
         self.device = self._model.device.description
         self._session = self._model.session()
         self._stream = None
@@ -76,16 +74,6 @@ class Transcriber:
         self.speed = "accurate"
         self.language = None
         self._warm_up()
-
-    @staticmethod
-    def _load():
-        cards = [d for d in transcribe_cpp.backends() if d.device_type == "gpu"]
-        for card in sorted(cards, key=lambda d: "nvidia" not in d.description.lower()):
-            try:
-                return transcribe_cpp.Model(SPEECH_MODEL, device=card)
-            except transcribe_cpp.TranscribeError:
-                continue
-        return transcribe_cpp.Model(SPEECH_MODEL, backend="cpu")
 
     def _warm_up(self):
         """The first use is slow, so do it before any captions are needed."""

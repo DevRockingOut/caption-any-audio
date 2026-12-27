@@ -4,7 +4,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QTextBlockFormat, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import QHBoxLayout, QTextEdit, QVBoxLayout, QWidget
 
-from . import theme
+from . import TITLE, theme
 from .widgets import (CONTENT, Bars, BigButton, IconButton, InfoButton, Note, Picture, Preview,
                       TitleBar, as_page, label, page_layout, round_corners, set_up_controls)
 
@@ -28,7 +28,7 @@ class HomePage(QWidget):
         self.note = Note("warning", CONTENT)
         self.note.hide()
         layout = page_layout(self, TitleBar(
-            Picture("cc"), "Live captions",
+            Picture("cc"), TITLE,
             IconButton("page", "Open the saved captions", on_folder),
             IconButton("gear", "Settings", on_settings),
             IconButton("minimize", "Minimize", on_minimize),
