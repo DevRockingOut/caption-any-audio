@@ -20,8 +20,8 @@ def _row(*widgets):
 
 
 class HomePage(QWidget):
-    def __init__(self, settings, box, wallpaper, language, music, on_start, on_folder, on_settings,
-                 on_minimize, on_close):
+    def __init__(self, settings, box, wallpaper, language, music, correct, translate,
+                 on_start, on_folder, on_settings, on_minimize, on_close):
         super().__init__()
         self.preview = Preview(settings, box, wallpaper)
         self.start = BigButton("start", "Start captions", "play", on_start)
@@ -39,6 +39,12 @@ class HomePage(QWidget):
         layout.addLayout(_row(
             label("Music mode"),
             InfoButton("Improves captions when the music is loud"), music))
+        layout.addLayout(_row(
+            label("Correct mistakes"),
+            InfoButton("Fixes misheard words using Ollama, but can guess wrong"), correct))
+        layout.addLayout(_row(
+            label("Translate"),
+            InfoButton("English to French and French to English, using Ollama"), translate))
         layout.addSpacing(8)
         layout.addWidget(self.note)
         layout.addWidget(self.start)
@@ -93,6 +99,27 @@ class ListeningPage(QWidget):
         else:
             cursor.insertBlock(spacing)
         cursor.insertText(words, self._color(theme.WHITE))
+        if at_end:
+            bar.setValue(bar.maximum())
+
+    def update_phrase(self, original, correction, translation):
+        """Correct a phrase and put its translation under it. It may not be the newest any more."""
+        bar = self.lines.verticalScrollBar()
+        at_end = bar.value() >= bar.maximum() - 4
+        last = block = self.lines.document().lastBlock()
+        while block.isValid() and block.text() != original:
+            block = block.previous()
+        if not block.isValid():
+            return
+        newest = block == last
+        cursor = QTextCursor(block)
+        cursor.movePosition(QTextCursor.EndOfBlock)
+        if correction:
+            cursor.movePosition(QTextCursor.StartOfBlock, QTextCursor.KeepAnchor)
+            cursor.insertText(correction, self._color(theme.WHITE if newest else theme.MUTED))
+        if translation:
+            cursor.insertText("\u2028" + translation,  # a new line in the same paragraph
+                              self._color(theme.YELLOW if newest else theme.MUTED))
         if at_end:
             bar.setValue(bar.maximum())
 

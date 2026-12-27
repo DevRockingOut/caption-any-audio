@@ -6,6 +6,8 @@ from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter
 from PySide6.QtWidgets import QApplication, QWidget
 
+from . import theme
+
 
 def wrap(words, width, measure):
     """Split text into lines no wider than `width`. Only ordinary spaces can break."""
@@ -24,6 +26,8 @@ class CaptionBox(QWidget):
     At the left or right side of the screen the lines are shorter, and there are four. Every
     phrase starts on a new line. The box does not get narrower until it goes away, so words
     move as little as possible while more are added.
+
+    A translation goes above those lines, in yellow, and stays until the next one replaces it.
     """
 
     SAMPLE = "This is how your captions will look."
@@ -42,8 +46,9 @@ class CaptionBox(QWidget):
         self.setWindowTitle("Caption box")
         self._window, self._settings = window, settings
         self._concealed = self._preview = False
-        self._finished = self._live = ""
+        self._finished = self._live = self._translation = ""
         self._lines = []
+        self._translated = 0  # how many of the lines, from the top, are a translation
         self._width = 0  # the widest the box has been since it appeared
         self._silence = QTimer(self, singleShot=True, interval=self.LINGER)
         self._silence.timeout.connect(self.clear)
@@ -75,9 +80,21 @@ class CaptionBox(QWidget):
             self._silence.stop()
         self._refresh()
 
+    def correct(self, original, words):
+        """Replace a finished phrase, if it is still here."""
+        if self._finished == original:
+            self._finished = words
+            self._refresh()
+
+    def show_translation(self, words):
+        self._translation = words
+        if words and not self._live:
+            self._silence.start()  # leave time to read it
+        self._refresh()
+
     def clear(self):
         self._silence.stop()
-        self._finished = self._live = ""
+        self._finished = self._live = self._translation = ""
         self._width = 0
         self._refresh()
 
@@ -146,13 +163,16 @@ class CaptionBox(QWidget):
                  for line in wrap(phrase, widest, metrics.horizontalAdvance)]
         if self._preview and not lines:
             lines = wrap(self.SAMPLE, widest, metrics.horizontalAdvance)
-        self._lines = lines[-self.shape(place)[1]:]
+        count = self.shape(place)[1]
+        translation = wrap(self._translation, widest, metrics.horizontalAdvance)[-count:]
+        self._translated = len(translation)
+        self._lines = translation + lines[-count:]
         if self._concealed or not self._lines:
             self.hide()
             return
         width = max(map(metrics.horizontalAdvance, self._lines)) + 2 * margin
         width, height = math.ceil(width), round(metrics.height() * len(self._lines) + margin)
-        if self._finished or self._live:
+        if self._finished or self._live or self._translation:
             self._width = width = max(width, self._width)
         # The same shares of the room as the preview uses, so that both look alike.
         across, down = self.shares()
@@ -179,7 +199,8 @@ class CaptionBox(QWidget):
         painter.drawRoundedRect(QRectF(self.rect()), 6, 6)
         shadow = metrics.height() / 25  # keeps the words readable when the box is nearly clear
         for color, offset in ((Qt.black, shadow), (Qt.white, 0)):
-            painter.setPen(color)
             for row, line in enumerate(self._lines):
+                painter.setPen(QColor(theme.YELLOW) if row < self._translated and not offset
+                               else color)
                 painter.drawText(QPointF(margin + offset, margin / 2 + metrics.ascent() + offset
                                          + row * metrics.height()), line)

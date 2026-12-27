@@ -24,6 +24,7 @@ from .recorder import Recorder
 from .settings import CAPTIONS_FOLDER, SETTINGS_FILE, Settings
 from .settingspages import MorePage, SettingsPage
 from .speech import SpeechDetector, Transcriber
+from .translate import Translator
 from .views import HomePage, ListeningPage, MiniWindow
 from .wallpaper import Wallpaper
 from .widgets import Choice, Switch, round_corners, set_up_controls
@@ -57,6 +58,8 @@ class Signals(QObject):
     text = Signal(str, bool)
     delay = Signal(float)
     error = Signal(str)
+    improved = Signal(str, str, str, bool)
+    translate_problem = Signal(str)
     hotkey = Signal()
 
 
@@ -79,6 +82,7 @@ class Window(QStackedWidget):
         self._capture = self._pipeline = self._recorder = None
         self._delay = self._longest_delay = 0.0
         self._message = self._hotkey_problem = self._saving_problem = ""
+        self._translate_problem = ""
         self._quitting = False
 
         self._signals = Signals()
@@ -88,6 +92,11 @@ class Window(QStackedWidget):
         self._signals.delay.connect(self._on_delay)
         self._signals.error.connect(self._on_error)
         self._signals.hotkey.connect(self._toggle_hidden)
+        self._signals.improved.connect(self._on_improved)
+        self._signals.translate_problem.connect(self._on_translate_problem)
+        self._translator = Translator(self.settings.translate_model,
+                                      self._signals.translate_problem.emit)
+        self._translator.start()
 
         self._box = CaptionBox(self, self.settings)
         self._mini = MiniWindow(self.enlarge, self._toggle_pause, self.quit)
@@ -117,11 +126,15 @@ class Window(QStackedWidget):
         self._output.activated.connect(self._save_choices)
         self._music = Switch("Music mode", self.settings.music)
         self._music.toggled.connect(self._save_choices)
+        self._correct = Switch("Correct mistakes", self.settings.correct)
+        self._translate = Switch("Translate", self.settings.translate)
+        for switch in (self._correct, self._translate):
+            switch.toggled.connect(self._on_translator_switched)
 
         self._wallpaper = Wallpaper()
         self._home = HomePage(self.settings, self._box, self._wallpaper, self._language, self._music,
-                              self._begin, self._open_folder, self._open_settings, self._minimize,
-                              self.quit)
+                              self._correct, self._translate, self._begin, self._open_folder,
+                              self._open_settings, self._minimize, self.quit)
         self._listening = ListeningPage(self._end, self._minimize, self.quit)
         self._settings_page = SettingsPage(
             self.settings, self._box, self._wallpaper, self._output,
@@ -248,14 +261,17 @@ class Window(QStackedWidget):
     def _show_state(self):
         """Bring every page up to date with what the app is doing."""
         running = self._pipeline is not None
-        notes = [self._message, self._hotkey_problem, self._saving_problem]
+        notes = [self._message, self._hotkey_problem, self._saving_problem,
+                 self._translate_problem]
         self._home.show_note(" ".join(filter(None, notes)))
-        self._listening.show_state(running, self._saving_problem)
+        self._listening.show_state(running, " ".join(
+            filter(None, (self._saving_problem, self._translate_problem))))
         details = ""
         if self._capture:
             details = f"Listening to {self._capture.name.removesuffix(' [Loopback]')}. " + (
                 f"Saving to {self._recorder.name}"
                 if self.settings.save_text or self.settings.save_srt else "Saving is off.")
+        details = " ".join(filter(None, (details, self._translate_problem)))
         self._mini.show_state(running, self._saving_problem, details)
         getting_ready = self._loading or self._starting
         self._home.start.set_busy("Getting ready…" if getting_ready else "")
@@ -294,7 +310,16 @@ class Window(QStackedWidget):
         self.settings.language = self._language.currentData()
         self.settings.output = self._output.currentData()
         self.settings.music = self._music.isChecked()
+        self.settings.correct = self._correct.isChecked()
+        self.settings.translate = self._translate.isChecked()
         self._on_settings_changed()
+
+    def _on_translator_switched(self, on):
+        self._save_choices()
+        if on:
+            self._translator.warm_up()
+        else:
+            self._on_translate_problem(self._translate_problem)  # it may not matter any more
 
     def _on_settings_changed(self):
         self._box.apply_settings()
@@ -392,6 +417,8 @@ class Window(QStackedWidget):
         self._recorder = Recorder(self.settings.folder, time.monotonic(),
                                   self.settings.save_text, self.settings.save_srt)
         self._delay = self._longest_delay = 0.0
+        if self.settings.correct or self.settings.translate:
+            self._translator.warm_up()
         if self._listen():
             self._in_session = True
             self._listening.dim()  # what is there is from the last session
@@ -410,7 +437,7 @@ class Window(QStackedWidget):
         self._transcriber.language = self._language.currentData()
         # Phrases go straight to the file, so none is lost if this window is busy or closing.
         self._pipeline = Pipeline(self._capture, self._detector, self._transcriber,
-                                  self._signals.text.emit, self._recorder.add,
+                                  self._signals.text.emit, self._on_phrase,
                                   self._signals.delay.emit, self._signals.error.emit)
         self._pipeline.start()
         return True
@@ -460,6 +487,35 @@ class Window(QStackedWidget):
         self._box.show_text(words, is_final)
         if is_final and words:
             self._listening.add(words)
+
+    def _on_phrase(self, words, start, end):
+        """Called from the pipeline's thread."""
+        recorder = self._recorder  # a late answer still belongs in this session's file
+        recorder.add(words, start, end)
+        fix, other_language = self.settings.correct, self.settings.translate
+        if not words or not (fix or other_language):
+            return
+
+        def done(correction, translation, is_newest):
+            recorder.add_version("Corrected:", correction, start)
+            recorder.add_version("→", translation, start)
+            self._signals.improved.emit(words, correction, translation, is_newest)
+        self._translator.add(words, self._transcriber.language, fix, other_language, done)
+
+    def _on_improved(self, original, correction, translation, is_newest):
+        if correction or translation:
+            self._listening.update_phrase(original, correction, translation)
+        if correction:
+            self._box.correct(original, correction)
+        if is_newest and self._in_session:
+            self._box.show_translation(translation)
+
+    def _on_translate_problem(self, message):
+        if not (self.settings.correct or self.settings.translate):
+            message = ""
+        if message != self._translate_problem:
+            self._translate_problem = message
+            self._show_state()
 
     def _on_delay(self, seconds):
         self._delay = seconds
