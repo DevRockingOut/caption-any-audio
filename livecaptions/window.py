@@ -133,8 +133,8 @@ class Window(QStackedWidget):
 
         self._wallpaper = Wallpaper()
         self._home = HomePage(self.settings, self._box, self._wallpaper, self._language, self._music,
-                              self._correct, self._translate, self._begin, self._open_folder, self._open_settings, self._minimize,
-                              self.quit)
+                              self._correct, self._translate, self._begin, self._open_folder,
+                              self._open_settings, self._minimize, self.quit)
         self._listening = ListeningPage(self._end, self._minimize, self.quit)
         self._settings_page = SettingsPage(
             self.settings, self._box, self._wallpaper, self._output,
