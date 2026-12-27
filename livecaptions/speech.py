@@ -1,23 +1,19 @@
 """The speech detector and the speech-to-text model. Both run on this computer."""
 
+import time
+
 import numpy as np
 import transcribe_cpp
 
 from .audio import RATE
-from .models import MODELS, load
-from .text import SteadyText, has_english_slips, undo_english_slips
+from .models import MODELS
+from .text import share_found
+from .whisper import Whisper, is_small_talk
 
-SPEECH_MODEL = "nemotron-labs-unified-asr-0.6b-Q8_0.gguf"
 DETECTOR_MODEL = "silero-vad-v6.2-F32.gguf"
 
-# How much sound the model waits for before it writes new words: chunk + right.
-# Measured on the laptop on December 23, 2026 with a game running: "faster" got as many live
-# words wrong as "accurate" but kept the graphics card busy 25-29% of the time, not 8-12%.
-# 80 + 240 was quicker still, at 50-55%. 80 + 80 misheard clear French words.
-SPEEDS = {
-    "accurate": transcribe_cpp.ParakeetBufferedStreamOptions(left_ms=5600, chunk_ms=560, right_ms=560),
-    "faster": transcribe_cpp.ParakeetBufferedStreamOptions(left_ms=5600, chunk_ms=160, right_ms=400),
-}
+# Seconds of new sound between two readings of the live text.
+SPEEDS = {"accurate": 1.0, "faster": 0.5}
 
 
 class SpeechDetector:
@@ -47,93 +43,72 @@ class SpeechDetector:
 
 
 class Transcriber:
-    """Writes live text while someone speaks, then re-reads the whole phrase.
+    """Writes live text while someone speaks, then reads the whole phrase once more.
 
     Call add() with sound as it arrives and finish() with the complete phrase.
 
-    The model's live mode hears only a few seconds at a time and often writes
-    nothing under loud music. With `music` on, the live text comes from
-    re-reading the whole phrase so far instead. A re-read sometimes loses or
-    changes words that earlier ones got right, so SteadyText holds them.
+    Whisper has no live mode, so the live text comes from reading the phrase so
+    far again and again. Each reading knows more of the phrase than the one
+    before, so it replaces it, unless it lost many of the words.
 
-    `speed` is a key of SPEEDS and matters only while `music` is off. A change
-    of either applies from the next phrase.
+    Under loud music Whisper can write whole sentences that nobody said, but
+    different ones each time. With `music` on, only words that two readings in a
+    row agree on are used.
+
+    `speed` is a key of SPEEDS.
     """
 
-    REREAD_EVERY = RATE  # samples of new sound
+    BREATHER = 1.5  # wait at least this many times as long as the last reading took
 
     def __init__(self):
-        self._model = load(SPEECH_MODEL)
-        self.device = self._model.device.description
-        self._session = self._model.session()
-        self._stream = None
-        self._heard = []  # the phrase so far, with `music` on
-        self._unread = 0  # samples since the last re-read
-        self._live = SteadyText()
+        self._whisper = Whisper()
+        self.device = self._whisper.device
         self.music = False
         self.speed = "accurate"
         self.language = None
+        self._took = 0.0  # seconds that the last reading for live text lasted
+        self.discard()
         self._warm_up()
+        self._took = 0.0
 
     def _warm_up(self):
         """The first use is slow, so do it before any captions are needed."""
         noise = np.random.default_rng(0).normal(0, 0.01, 8 * RATE).astype(np.float32)
         self.add(noise)
         self.finish(noise)
+        self._whisper.heard = None  # it may have heard words in the noise
 
     def add(self, audio):
         """Return (text so far, seconds of sound still waiting), or None if unchanged."""
-        if self._heard or (self.music and self._stream is None):
-            return self._add_to_reread(audio)
-        if self._stream is None:
-            self._stream = self._session.stream(language=self.language, family=SPEEDS[self.speed])
-        update = self._stream.feed(audio)
-        if not update.result_changed:
-            return None
-        waiting = (update.input_received_ms - update.audio_committed_ms) / 1000
-        return self._stream.text().display, waiting
-
-    def _add_to_reread(self, audio):
         self._heard.append(audio)
-        self._unread += len(audio)
-        if self._unread < self.REREAD_EVERY:
+        self._unread += len(audio) / RATE
+        # On a busy graphics card, reading less often keeps the captions from falling behind.
+        if self._unread < max(SPEEDS[self.speed], self.BREATHER * self._took):
             return None
-        self._unread = 0
-        self._live.update(self._read(np.concatenate(self._heard), self.language))
-        return str(self._live), 0.0
+        self._unread = 0.0
+        started = time.monotonic()
+        words = self._whisper.read(np.concatenate(self._heard), self.language, self._whisper.heard,
+                                   quick=True)
+        self._took = time.monotonic() - started
+        self._live = self._better(words)
+        return self._live, 0.0
 
     def finish(self, audio):
         """Return the final text of the phrase."""
-        steady = str(self._live)
-        live = steady or self._end_stream()
-        words = self._read(audio, self.language)
+        words = self._better(self._whisper.read(audio, self.language, self._whisper.heard))
         self.discard()
-        if len(words) < len(steady) / 2:
-            return steady
-        words = undo_english_slips(words, live)
-        if has_english_slips(words) and self.language != "fr":
-            words = undo_english_slips(words, self._read(audio, "fr"))
         return words
 
-    def _read(self, audio, language):
-        return self._session.run(audio, language=language, timestamps="none").text
+    def _better(self, words):
+        """Choose between a new reading and the live text there is."""
+        last, self._last = self._last, words
+        if self.music and (is_small_talk(words) or share_found(last, words) < 0.5):
+            return self._live
+        missed = not words or (len(self._live) > 40 and len(words) < len(self._live) / 2)
+        return self._live if missed else words
 
     def discard(self):
-        self._heard = []
-        self._unread = 0
-        self._live = SteadyText()
-        self._stop_stream()
-
-    def _end_stream(self):
-        """Stop the live mode and return its text, with the last words it was still holding."""
-        if self._stream is None:
-            return ""
-        self._stream.finalize()
-        words = self._stream.text().display
-        self._stop_stream()
-        return words
-
-    def _stop_stream(self):
-        if self._stream is not None:
-            self._stream.reset()
-            self._stream = None
+        self._heard = []  # the phrase so far
+        self._unread = 0.0  # seconds since the last reading
+        self._live = ""
+        self._last = ""  # the last reading, used or not

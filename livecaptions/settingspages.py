@@ -163,8 +163,7 @@ class MorePage(_Page):
         self._speed.addItem("Faster", "faster")
         self._speed.setCurrentIndex(self._speed.findData(settings.speed))
         self._speed.setToolTip("Faster shows words a little sooner and uses more of the graphics "
-                               "card. It makes no difference to saved text, or while Music mode "
-                               "is on.")
+                               "card. It makes no difference to saved text.")
         self._speed.activated.connect(lambda: self._set(speed=self._speed.currentData()))
 
         self._save_text = Switch("Save captions", settings.save_text)
