@@ -3,8 +3,8 @@
 Captions anything playing on this computer, in English and French. The sound is
 transcribed on the computer and never uploaded.
 
-In this version, Whisper does all of it. While someone speaks it reads the phrase again about once a
-second, so words that are already on the screen may be corrected.
+In this version, Whisper does all of it. While someone speaks it reads the phrase again and
+again, and shows a word once two readings agree on it. The finished phrase may still differ a little.
 
 ## Start
 
