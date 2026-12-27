@@ -65,7 +65,7 @@ If the app does not open, look in `errors.txt` in this folder.
 
 ## For development
 
-- The `models` folder, here or in a folder above, needs `cohere-transcribe-2.0-nano-Q8_0.gguf`
+- The `models` folder, here or in a folder above, needs `cohere-transcribe-2.0-Q8_0.gguf`
   and `silero-vad-v6.2-F32.gguf`.
 - Install: `.venv\Scripts\python -m pip install -r requirements.txt`
 - Tests: `.venv\Scripts\python -m unittest discover tests`

@@ -4,7 +4,7 @@ import transcribe_cpp
 
 from .models import load
 
-COHERE_MODEL = "cohere-transcribe-2.0-nano-Q8_0.gguf"
+COHERE_MODEL = "cohere-transcribe-2.0-Q8_0.gguf"
 
 
 class Cohere:
