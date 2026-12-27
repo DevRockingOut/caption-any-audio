@@ -73,6 +73,17 @@ class Recorder:
                                               f"{srt_clock(end)}\n{piece}\n\n")
             self._write()
 
+    def add_version(self, mark, words, start):
+        """Save a correction or translation of the phrase that began at `start`, after `mark`.
+
+        Subtitles do not get it.
+        """
+        with self._lock:
+            if words and self.save_text:
+                start = max(0.0, start - self._started)
+                self._waiting[".txt"] += f"[{clock(start)}] {mark} {words}\n"
+                self._write()
+
     def retry(self):
         """Try again to write what is waiting. Returns True if nothing is left."""
         with self._lock:

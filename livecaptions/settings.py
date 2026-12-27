@@ -43,6 +43,11 @@ class Settings:
     language: str | None = _setting(None, lambda v: v in (None, "en", "fr"))
     output: str | None = _setting(None, lambda v: v is None or isinstance(v, str))
     music: bool = _switch(False)
+    correct: bool = _switch(False)
+    translate: bool = _switch(False)
+    # For both of these. Any model in Ollama except its cloud ones, which would send the captions away.
+    translate_model: str = _setting("gemma4:e4b", lambda v: isinstance(v, str) and bool(v)
+                                    and not v.endswith("cloud"))
     text_size: int = _setting(22, lambda v: type(v) is int and 16 <= v <= 60)  # points
     darkness: int = _setting(90, lambda v: type(v) is int and 0 <= v <= 100)  # percent
     # One of PLACES, or where the box was dragged to: the name of the screen, and the

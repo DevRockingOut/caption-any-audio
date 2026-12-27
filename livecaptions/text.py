@@ -71,6 +71,34 @@ def undo_english_slips(reading, other):
     return " ".join(result)
 
 
+def small_fixes(heard, suggestion):
+    """`heard` with the words that `suggestion` corrects, or unchanged if it goes too far.
+
+    The language model has not heard the sound. A misheard word sounds, so mostly looks, like
+    the right one. Anything else is a guess or a change of style, and then the rest of the
+    suggestion is not to be trusted either.
+    """
+    old, new = [finished(words).replace(NBSP, "").split() for words in (heard, suggestion)]
+    old_plain, new_plain = [_plain(w) for w in old], [_plain(w) for w in new]
+    result, changed = [], 0
+    for change, a, b, c, d in SequenceMatcher(None, old_plain, new_plain,
+                                              autojunk=False).get_opcodes():
+        if change == "equal":
+            result += old[a:b]
+            continue
+        before, after = old_plain[a:b], new_plain[c:d]
+        if len(before) != len(after):  # "data bass" and "database"
+            before, after = ["".join(before)], ["".join(after)]
+        if any(SequenceMatcher(None, one, other, autojunk=False).ratio() < 0.5
+               for one, other in zip(before, after)):
+            return heard
+        changed += b - a
+        result += new[c:d]
+    if not changed or changed > max(2, len(old) / 4):
+        return heard
+    return finished(" ".join(result), language_of(heard))
+
+
 class SteadyText:
     """Live text from repeated readings of a growing phrase, without the flicker.
 

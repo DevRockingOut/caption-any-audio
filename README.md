@@ -43,6 +43,25 @@ shortcut. Changes apply at once and are remembered.
 
 To go back to the original settings, quit the app and delete `settings.json`.
 
+## Correcting mistakes
+
+Turn on **Correct mistakes** to have misheard words fixed a moment after each phrase ends. It goes
+by the words alone, not the sound, so it can guess wrong. Only small changes to words that look
+alike are accepted. The text file keeps what was heard, with the correction on its own line, and
+the `.srt` file keeps only what was heard. With **Translate** on too, the corrected phrase is the
+one translated. It needs the same model as translation, below.
+
+## Translation
+
+Turn on **Translate** to see each finished phrase in the other language: French becomes English
+and English becomes French. The translation appears in yellow above the caption, a moment after
+the phrase ends, and is added to the saved text file. The `.srt` file keeps only the original.
+
+This needs [Ollama](https://ollama.com) running with the `gemma4:e4b` model, and stays on the
+computer. The first translation can take half a minute while the model loads. To use another
+model, quit the app and change `translate_model` in `settings.json`. Ollama's cloud models are
+refused, because they would upload the captions.
+
 ## Hiding and quitting
 
 **Ctrl + D** hides the box and the window from any app, and brings them back. Captioning
