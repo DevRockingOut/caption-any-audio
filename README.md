@@ -3,12 +3,12 @@
 Captions anything playing on this computer, in English and French. The sound is
 transcribed on the computer and never uploaded.
 
-In this version, Cohere Transcribe does all of it. While someone speaks it reads the phrase again and
+In this version, Cohere Transcribe does all of it: a large model, and a small one that shows when the large one skipped words. While someone speaks it reads the phrase again and
 again, and shows a word once two readings agree on it. The finished phrase may still differ a little.
 
 ## Start
 
-1. Double-click `Start captions.bat`. The button says "Getting ready…" until the app can listen,
+1. Double-click `Start captions.bat`. The button says "Getting readyâ€¦" until the app can listen,
    which can take up to 20 seconds.
 2. Choose English or French if you know which is coming. Automatic can miss the first words.
 3. Press **Start captions**, then play a video or join a call.
@@ -65,7 +65,7 @@ If the app does not open, look in `errors.txt` in this folder.
 
 ## For development
 
-- The `models` folder, here or in a folder above, needs `cohere-transcribe-2.0-Q8_0.gguf`
+- The `models` folder, here or in a folder above, needs `cohere-transcribe-2.0-Q8_0.gguf`, `cohere-transcribe-2.0-nano-Q8_0.gguf`
   and `silero-vad-v6.2-F32.gguf`.
 - Install: `.venv\Scripts\python -m pip install -r requirements.txt`
 - Tests: `.venv\Scripts\python -m unittest discover tests`
