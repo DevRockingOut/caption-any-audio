@@ -15,7 +15,7 @@ from PySide6.QtGui import QDesktopServices, QFont, QIcon, QPainter, QPixmap
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtWidgets import QApplication, QMenu, QStackedWidget, QSystemTrayIcon
 
-from . import TITLE, theme
+from . import theme
 from .capture import LoopbackCapture, output_names
 from .captionbox import CaptionBox
 from .hotkey import Hotkey, shortcut_name
@@ -29,7 +29,7 @@ from .wallpaper import Wallpaper
 from .widgets import Choice, Switch, round_corners, set_up_controls
 
 LANGUAGES = {"Automatic": None, "English": "en", "French": "fr"}
-APP_ID = "livecaptions-7fabdfac " + TITLE
+APP_ID = "livecaptions-7fabdfac"
 SW_HIDE, SW_SHOWNA = 0, 8
 
 
@@ -68,7 +68,7 @@ class Window(QStackedWidget):
         self.setWindowFlags(Qt.Window | Qt.FramelessWindowHint | Qt.WindowMinimizeButtonHint
                             | Qt.WindowSystemMenuHint)
         self.setAttribute(Qt.WA_ShowWithoutActivating)  # open() activates it
-        self.setWindowTitle(TITLE)
+        self.setWindowTitle("Live captions")
         self._settings_file = settings_file
         self.settings = Settings.load(settings_file)
         self._detector = self._transcriber = None
@@ -146,7 +146,7 @@ class Window(QStackedWidget):
         menu.addAction("Open captions folder", self._open_folder)
         menu.addSeparator()
         menu.addAction("Quit", self.quit)
-        self._tray = QSystemTrayIcon(self.windowIcon(), self, toolTip=TITLE)
+        self._tray = QSystemTrayIcon(self.windowIcon(), self, toolTip="Live captions")
         self._tray.setContextMenu(menu)
         self._tray.activated.connect(
             lambda reason: reason == QSystemTrayIcon.Trigger and self.open())

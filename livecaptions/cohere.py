@@ -25,17 +25,31 @@ class Cohere:
 
         With no `language`, the models decide.
         """
-        words = self._run(self._large, audio, language)
+        words = _run(self._large, audio, language)
         if not words:  # under music the small model can make up words
             return ""
-        other = self._run(self._small, audio, language)
+        other = _run(self._small, audio, language)
         return other if skipped_words(words, other) else words
 
-    def _run(self, session, audio, language):
-        try:
-            return session.run(audio, language=language, timestamps="none").text.strip()
-        except transcribe_cpp.OutputTruncated:  # it got stuck repeating itself
-            return ""
+
+class SmallCohere:
+    """Only the small model, for weaker computers."""
+
+    def __init__(self):
+        self._model = load(SMALL_MODEL)
+        self._session = self._model.session()
+        self.device = self._model.device.description
+
+    def read(self, audio, language=None):
+        """As for Cohere."""
+        return _run(self._session, audio, language)
+
+
+def _run(session, audio, language):
+    try:
+        return session.run(audio, language=language, timestamps="none").text.strip()
+    except transcribe_cpp.OutputTruncated:  # it got stuck repeating itself
+        return ""
 
 
 def skipped_words(words, other):
