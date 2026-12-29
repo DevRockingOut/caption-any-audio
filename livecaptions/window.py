@@ -19,6 +19,7 @@ from . import theme
 from .capture import LoopbackCapture, output_names
 from .captionbox import CaptionBox
 from .hotkey import Hotkey, shortcut_name
+from .models import ModelProblem
 from .pipeline import Pipeline
 from .recorder import Recorder
 from .settings import CAPTIONS_FOLDER, SETTINGS_FILE, Settings
@@ -353,6 +354,8 @@ class Window(QStackedWidget):
     def _load(self, engine):
         try:
             self._signals.loaded.emit(SpeechDetector(), Transcriber(engine))
+        except ModelProblem as problem:
+            self._signals.load_failed.emit(str(problem))
         except Exception as error:
             self._signals.load_failed.emit(
                 f"Could not load the speech model. {type(error).__name__}: {error}")

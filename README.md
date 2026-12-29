@@ -69,10 +69,28 @@ uses a different device from the rest of the computer, pick it under **Listen to
 
 If the app does not open, look in `errors.txt` in this folder.
 
+## Changing the models
+
+Each engine uses the one model file in its folder, whatever the file is called:
+
+| Folder | Engine | Comes with |
+|---|---|---|
+| `models\accurate` | Most accurate | `Qwen3-ASR-1.7B-Q8_0.gguf` |
+| `models\balanced` | Balanced | `cohere-transcribe-2.0-Q8_0.gguf` |
+| `models\balanced\helper` | Balanced | `cohere-transcribe-2.0-nano-Q8_0.gguf` |
+| `models\light` | Light | `cohere-transcribe-2.0-nano-Q8_0.gguf` |
+
+To change one, quit the app, move the old file out, put the new one in, and start the app again.
+It must be a `.gguf` speech-to-text model that transcribe.cpp can run and that knows English and
+French. The app says so if it cannot use the file.
+
+The helper shows when the main model skipped words because someone changed language. Any engine
+can have one, and Balanced works without it if you remove the `helper` folder.
+`models\silero-vad-v6.2-F32.gguf` detects speech for every engine and must stay where it is.
+
 ## For development
 
-- The `models` folder needs `Qwen3-ASR-1.7B-Q8_0.gguf`, `cohere-transcribe-2.0-Q8_0.gguf`,
-  `cohere-transcribe-2.0-nano-Q8_0.gguf` and `silero-vad-v6.2-F32.gguf`.
+- Each engine uses the model in its own folder, described below.
 - Install: `.venv\Scripts\python -m pip install -r requirements.txt`
 - Tests: `.venv\Scripts\python -m unittest discover tests`
 - Caption a file at normal speed: see `tests\play_file.py`

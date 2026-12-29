@@ -6,15 +6,11 @@ import numpy as np
 import transcribe_cpp
 
 from .audio import RATE
-from .cohere import Cohere, SmallCohere
+from .engine import Engine
 from .models import MODELS
-from .qwen import Qwen
 from .text import SteadyText
 
 DETECTOR_MODEL = "silero-vad-v6.2-F32.gguf"
-
-# The speech-to-text models to choose from. Each has read(audio, language) and a device.
-ENGINES = {"accurate": Qwen, "balanced": Cohere, "light": SmallCohere}
 
 # Seconds of new sound between two readings of the live text.
 SPEEDS = {"accurate": 0.5, "faster": 0.25}
@@ -55,14 +51,14 @@ class Transcriber:
     far again and again. The newest words of a reading are often wrong and the
     punctuation keeps changing, so SteadyText shows only what two readings agree on.
 
-    `engine` is a key of ENGINES and `speed` one of SPEEDS.
+    `engine` is one of ENGINES in engine.py and `speed` one of SPEEDS.
     """
 
     BREATHER = 1.5  # wait at least this many times as long as the last reading took
 
     def __init__(self, engine="accurate"):
         self.engine = engine
-        self._model = ENGINES[engine]()
+        self._model = Engine(engine)
         self.device = self._model.device
         self.speed = "accurate"
         self.language = None
