@@ -13,6 +13,11 @@ PLACES = ("top", "bottom", "left", "right")
 CONTROL_D = (0x0002, ord("D"))  # Windows codes: modifier keys, then the key
 
 
+# What the captions are for, and the engine, speed and Music mode that suit it best.
+# With any other purpose, which is "custom", the person's own choices count.
+PURPOSES = {"videos": ("accurate", "accurate", True), "calls": ("balanced", "faster", False)}
+
+
 def _is_number(value, low, high):
     return type(value) in (int, float) and low <= value <= high
 
@@ -42,17 +47,29 @@ def _switch(default):
 class Settings:
     language: str | None = _setting(None, lambda v: v in (None, "en", "fr"))
     output: str | None = _setting(None, lambda v: v is None or isinstance(v, str))
-    music: bool = _switch(False)
+    purpose: str = _setting("videos", lambda v: v == "custom" or v in tuple(PURPOSES))
+    engine: str = _setting("accurate", lambda v: v in ("accurate", "balanced", "light"))
+    speed: str = _setting("accurate", lambda v: v in ("accurate", "faster"))
+    music: bool = _switch(True)
     text_size: int = _setting(22, lambda v: type(v) is int and 16 <= v <= 60)  # points
     darkness: int = _setting(90, lambda v: type(v) is int and 0 <= v <= 100)  # percent
     # One of PLACES, or where the box was dragged to: the name of the screen, and the
     # box's left and bottom edges as shares of that screen.
     position: str | dict = _setting("bottom", _is_place)
     hotkey: tuple = _setting(CONTROL_D, _is_hotkey)
-    speed: str = _setting("accurate", lambda v: v in ("accurate", "faster"))
     save_text: bool = _switch(True)
     save_srt: bool = _switch(False)
     folder: str = _setting(str(CAPTIONS_FOLDER), lambda v: isinstance(v, str) and bool(v))
+
+    def choose(self, purpose):
+        """Change the purpose. The custom choices begin as those of the purpose before."""
+        if purpose == "custom":
+            self.engine, self.speed, self.music = self.in_use()
+        self.purpose = purpose
+
+    def in_use(self):
+        """The engine, the speed, and whether Music mode is on."""
+        return PURPOSES.get(self.purpose, (self.engine, self.speed, self.music))
 
     @classmethod
     def load(cls, path):

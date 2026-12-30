@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (QFileDialog, QGridLayout, QHBoxLayout, QLineEdit,
 
 from . import theme
 from .hotkey import ALT, CONTROL, SHIFT, WINDOWS, is_usable, shortcut_name
-from .widgets import CONTENT, Choice, IconButton, Note, Preview, Switch, TitleBar, label, page_layout
+from .widgets import CONTENT, IconButton, Note, Preview, Switch, TitleBar, label, page_layout
 
 LABELS = 176  # width of the column on the left
 
@@ -158,15 +158,6 @@ class MorePage(_Page):
         darkness.addWidget(self._darkness, 1)
         darkness.addWidget(self._darkness_label)
 
-        self._speed = Choice("Caption speed")
-        self._speed.addItem("More accurate", "accurate")
-        self._speed.addItem("Faster", "faster")
-        self._speed.setCurrentIndex(self._speed.findData(settings.speed))
-        self._speed.setToolTip("Faster shows words a little sooner and uses more of the graphics "
-                               "card. It makes no difference to saved text, or while Music mode "
-                               "is on.")
-        self._speed.activated.connect(lambda: self._set(speed=self._speed.currentData()))
-
         self._save_text = Switch("Save captions", settings.save_text)
         self._save_text.toggled.connect(lambda on: self._set(save_text=on))
         self._save_srt = Switch("Save subtitles", settings.save_srt)
@@ -196,7 +187,6 @@ class MorePage(_Page):
         row = 0
         for title, control, note in (
                 ("Box darkness", darkness, None),
-                ("Caption speed", self._speed, None),
                 ("Save captions", self._save_text, "A text file (.txt) with times."),
                 ("Save subtitles", self._save_srt, "An .srt file for video players."),
                 ("Folder", folder, "A new folder is used the next time you start captions."),

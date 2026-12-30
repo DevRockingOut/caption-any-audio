@@ -19,6 +19,7 @@ from . import theme
 from .capture import LoopbackCapture, output_names
 from .captionbox import CaptionBox
 from .hotkey import Hotkey, shortcut_name
+from .models import ModelProblem
 from .pipeline import Pipeline
 from .recorder import Recorder
 from .settings import CAPTIONS_FOLDER, SETTINGS_FILE, Settings
@@ -26,7 +27,7 @@ from .settingspages import MorePage, SettingsPage
 from .speech import SpeechDetector, Transcriber
 from .views import HomePage, ListeningPage, MiniWindow
 from .wallpaper import Wallpaper
-from .widgets import Choice, Switch, round_corners, set_up_controls
+from .widgets import Choice, round_corners, set_up_controls
 
 LANGUAGES = {"Automatic": None, "English": "en", "French": "fr"}
 APP_ID = "livecaptions-7fabdfac"
@@ -115,13 +116,11 @@ class Window(QStackedWidget):
         self._language.activated.connect(self._save_choices)
         self._output = Choice("Listen to")
         self._output.activated.connect(self._save_choices)
-        self._music = Switch("Music mode", self.settings.music)
-        self._music.toggled.connect(self._save_choices)
 
         self._wallpaper = Wallpaper()
-        self._home = HomePage(self.settings, self._box, self._wallpaper, self._language, self._music,
-                              self._begin, self._open_folder, self._open_settings, self._minimize,
-                              self.quit)
+        self._home = HomePage(self.settings, self._box, self._wallpaper, self._language, self._begin,
+                              self._open_folder, self._open_settings, self._minimize, self.quit)
+        self._home.purpose.changed.connect(self._on_purpose_changed)
         self._listening = ListeningPage(self._end, self._minimize, self.quit)
         self._settings_page = SettingsPage(
             self.settings, self._box, self._wallpaper, self._output,
@@ -293,8 +292,14 @@ class Window(QStackedWidget):
         """Remember what is chosen in this window."""
         self.settings.language = self._language.currentData()
         self.settings.output = self._output.currentData()
-        self.settings.music = self._music.isChecked()
         self._on_settings_changed()
+
+    def _on_purpose_changed(self):
+        """Another engine may be needed. If one is being loaded, _on_loaded deals with that."""
+        self._on_settings_changed()
+        if not self._loading and not self._has_engine():
+            self._load_models()
+        self._show_state()
 
     def _on_settings_changed(self):
         self._box.apply_settings()
@@ -341,12 +346,16 @@ class Window(QStackedWidget):
     def _load_models(self):
         """This can take up to 20 seconds, so it begins as soon as the app opens."""
         self._loading = True
+        self._transcriber = None  # two engines may not fit on the graphics card
         self._show_state()
-        threading.Thread(target=self._load, daemon=True).start()
+        engine = self.settings.in_use()[0]
+        threading.Thread(target=self._load, args=(engine,), daemon=True).start()
 
-    def _load(self):
+    def _load(self, engine):
         try:
-            self._signals.loaded.emit(SpeechDetector(), Transcriber())
+            self._signals.loaded.emit(SpeechDetector(), Transcriber(engine))
+        except ModelProblem as problem:
+            self._signals.load_failed.emit(str(problem))
         except Exception as error:
             self._signals.load_failed.emit(
                 f"Could not load the speech model. {type(error).__name__}: {error}")
@@ -354,6 +363,10 @@ class Window(QStackedWidget):
     def _on_loaded(self, detector, transcriber):
         self._loading = False
         self._detector, self._transcriber = detector, transcriber
+        if not self._has_engine():  # another one was chosen meanwhile
+            del transcriber
+            self._load_models()
+            return
         self._apply_to_models()
         self._show_state()
         if self._starting:
@@ -363,10 +376,12 @@ class Window(QStackedWidget):
         self._loading = self._starting = False
         self._show_message(message)
 
+    def _has_engine(self):
+        return bool(self._transcriber) and self._transcriber.engine == self.settings.in_use()[0]
+
     def _apply_to_models(self):
-        if self._detector:
-            self._detector.music = self._transcriber.music = self.settings.music
-            self._transcriber.speed = self.settings.speed
+        if self._transcriber:
+            _, self._transcriber.speed, self._detector.music = self.settings.in_use()
 
     def _toggle(self):
         if self._in_session:

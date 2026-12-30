@@ -3,12 +3,18 @@
 Captions anything playing on this computer, in English and French. The sound is
 transcribed on the computer and never uploaded.
 
+While someone speaks, the app reads the phrase again and again, and shows a word once two
+readings agree on it. The finished phrase may still differ a little.
+
 ## Start
 
 1. Double-click `Start captions.bat`. The button says "Getting ready…" until the app can listen,
    which can take up to 20 seconds.
-2. Choose English or French if you know which is coming. Automatic can miss the first words.
-3. Press **Start captions**, then play a video or join a call.
+2. Choose what you are captioning. **Videos and music** is the most accurate, but words appear a
+   little later. **Live calls** shows them sooner and copes better when people switch language.
+   Another choice can take a few seconds to get ready.
+3. Leave the language on Automatic if you may hear both.
+4. Press **Start captions**, then play a video or join a call.
 
 A small **Listening** window takes the place of the app window, in the corner of the screen.
 Its square button opens a larger one with the recent lines and **Stop captions**. Minimizing the
@@ -38,7 +44,7 @@ to. The picture is your desktop background. Drag the caption in it to place it a
 sample on the screen shows the real size and place. At the left or right side, captions have up
 to four short lines.
 
-**More settings** has the darkness of the box, caption speed, saving and its folder, and the
+**More settings** has the darkness of the box, saving and its folder, and the
 shortcut. Changes apply at once and are remembered.
 
 To go back to the original settings, quit the app and delete `settings.json`.
@@ -52,16 +58,39 @@ You can pick another shortcut under **More settings**.
 The **CC** icon near the clock (it may be behind the small arrow) starts, stops, pauses, hides
 and quits. Closing the window also quits.
 
-Turn on **Music mode** for singing, auto-tune or voices under loud music. Leave it off for
-ordinary speech.
+**Custom** lets you choose these yourself. It begins with what you used last:
+
+- **Engine:** Most accurate, Balanced (quicker) or Light (for weaker computers).
+- **Speed:** Faster shows words a little sooner and uses more of the graphics card.
+- **Music mode:** for singing, auto-tune or voices under loud music.
 
 If you switch between speakers and a headset, stop the captions and start them again. If a call
 uses a different device from the rest of the computer, pick it under **Listen to** in the settings.
 
 If the app does not open, look in `errors.txt` in this folder.
 
+## Changing the models
+
+Each engine uses the one model file in its folder, whatever the file is called:
+
+| Folder | Engine | Comes with |
+|---|---|---|
+| `models\accurate` | Most accurate | `Qwen3-ASR-1.7B-Q8_0.gguf` |
+| `models\balanced` | Balanced | `cohere-transcribe-2.0-Q8_0.gguf` |
+| `models\balanced\helper` | Balanced | `cohere-transcribe-2.0-nano-Q8_0.gguf` |
+| `models\light` | Light | `cohere-transcribe-2.0-nano-Q8_0.gguf` |
+
+To change one, quit the app, move the old file out, put the new one in, and start the app again.
+It must be a `.gguf` speech-to-text model that transcribe.cpp can run and that knows English and
+French. The app says so if it cannot use the file.
+
+The helper shows when the main model skipped words because someone changed language. Any engine
+can have one, and Balanced works without it if you remove the `helper` folder.
+`models\silero-vad-v6.2-F32.gguf` detects speech for every engine and must stay where it is.
+
 ## For development
 
+- Each engine uses the model in its own folder, described below.
 - Install: `.venv\Scripts\python -m pip install -r requirements.txt`
 - Tests: `.venv\Scripts\python -m unittest discover tests`
 - Caption a file at normal speed: see `tests\play_file.py`

@@ -42,6 +42,9 @@ QPushButton:focus {{ border-color: {WHITE}; }}
 #start:focus, #stop:focus {{ border-color: #7aa7ff; }}
 #start:disabled {{ background: {PANEL}; color: {MUTED}; }}
 #place:checked {{ background: {WHITE}; }}
+#purpose {{ padding: 0; }}
+#purpose:checked {{ background: {WHITE}; color: {INK}; font-weight: 600; }}
+#purpose:checked:focus {{ border-color: #7aa7ff; }}
 #row {{ background: transparent; text-align: left; font-weight: 600; padding: 0;
     margin-left: -2px; }}
 

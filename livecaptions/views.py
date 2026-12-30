@@ -1,12 +1,13 @@
 """The main page, the page with the recent lines, and the small window shown while listening."""
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QTextBlockFormat, QTextCharFormat, QTextCursor
-from PySide6.QtWidgets import QHBoxLayout, QTextEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QPushButton, QTextEdit, QVBoxLayout, QWidget
 
 from . import theme
-from .widgets import (CONTENT, Bars, BigButton, IconButton, InfoButton, Note, Picture, Preview,
-                      TitleBar, as_page, label, page_layout, round_corners, set_up_controls)
+from .widgets import (CONTENT, Bars, BigButton, Choice, IconButton, InfoButton, Note, Picture,
+                      Preview, Switch, TitleBar, as_page, label, page_layout, round_corners,
+                      set_up_controls)
 
 
 def _row(*widgets):
@@ -19,8 +20,88 @@ def _row(*widgets):
     return row
 
 
+class PurposePicker(QWidget):
+    """What the captions are for. Custom shows the choices that the others make by themselves."""
+
+    changed = Signal()
+
+    PURPOSES = {"videos": ("Videos and music", "Most accurate. Words appear a little later."),
+                "calls": ("Live calls", "Words appear sooner. Good when people switch language."),
+                "custom": ("Custom", "Your own choices.")}
+    ENGINES = {"accurate": "Most accurate", "balanced": "Balanced", "light": "Light"}
+    SPEEDS = {"accurate": "More accurate", "faster": "Faster"}
+
+    def __init__(self, settings):
+        super().__init__()
+        self._settings = settings
+        self._group = QButtonGroup(self)  # only one of them can be chosen
+        self.buttons = {}
+        buttons = QHBoxLayout()
+        buttons.setSpacing(7)
+        for purpose, (words, _) in self.PURPOSES.items():
+            button = QPushButton(words, checkable=True)
+            button.setObjectName("purpose")
+            button.setFixedHeight(38)
+            button.clicked.connect(lambda _, purpose=purpose: self._choose(purpose))
+            self._group.addButton(button)
+            self.buttons[purpose] = button
+            buttons.addWidget(button, 1)
+        self._about = label("", "muted")
+
+        self.engine = self._choice("Engine", self.ENGINES)
+        self.speed = self._choice("Speed", self.SPEEDS)
+        self.music = Switch("Music mode", settings.music)
+        self.music.clicked.connect(self._on_custom)
+        self._custom = QWidget()
+        custom = QVBoxLayout(self._custom)
+        custom.setContentsMargins(0, 0, 0, 0)
+        custom.addLayout(_row(label("Engine"), InfoButton(
+            "Balanced is quicker. Light is for weaker computers"), self.engine))
+        custom.addLayout(_row(label("Speed"), InfoButton(
+            "Faster uses more of the graphics card"), self.speed))
+        custom.addLayout(_row(label("Music mode"), InfoButton(
+            "Improves captions when the music is loud"), self.music))
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(label("What are you captioning?"))
+        layout.addLayout(buttons)
+        layout.addWidget(self._about)
+        layout.addWidget(self._custom)
+        self._show_values()
+
+    def _choice(self, words, options):
+        choice = Choice(words, plain=True)
+        for value, name in options.items():
+            choice.addItem(name, value)
+        choice.activated.connect(self._on_custom)
+        return choice
+
+    def _choose(self, purpose):
+        if purpose != self._settings.purpose:
+            self._settings.choose(purpose)
+            self._show_values()
+            self.changed.emit()
+
+    def _on_custom(self):
+        self._settings.engine = self.engine.currentData()
+        self._settings.speed = self.speed.currentData()
+        self._settings.music = self.music.isChecked()
+        self.changed.emit()
+
+    def _show_values(self):
+        purpose = self._settings.purpose
+        self.buttons[purpose].setChecked(True)
+        self._about.setText(self.PURPOSES[purpose][1])
+        self._custom.setVisible(purpose == "custom")
+        self.layout().activate()  # the window takes its height from this at once
+        self.engine.setCurrentIndex(self.engine.findData(self._settings.engine))
+        self.speed.setCurrentIndex(self.speed.findData(self._settings.speed))
+        self.music.setChecked(self._settings.music)
+
+
 class HomePage(QWidget):
-    def __init__(self, settings, box, wallpaper, language, music, on_start, on_folder, on_settings,
+    def __init__(self, settings, box, wallpaper, language, on_start, on_folder, on_settings,
                  on_minimize, on_close):
         super().__init__()
         self.preview = Preview(settings, box, wallpaper)
@@ -35,10 +116,9 @@ class HomePage(QWidget):
             IconButton("close", "Quit", on_close)))
         layout.addWidget(self.preview)
         layout.addStretch()
+        self.purpose = PurposePicker(settings)
+        layout.addWidget(self.purpose)
         layout.addLayout(_row(label("Language"), language))
-        layout.addLayout(_row(
-            label("Music mode"),
-            InfoButton("Improves captions when the music is loud"), music))
         layout.addSpacing(8)
         layout.addWidget(self.note)
         layout.addWidget(self.start)

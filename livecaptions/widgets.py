@@ -306,6 +306,8 @@ class InfoButton(QPushButton):
 
     def _explain(self):
         page = self.parentWidget()
+        while page.parentWidget() and page.objectName() != "page":
+            page = page.parentWidget()
         if self._bubble is None:
             self._bubble = label(self._words, "bubble", parent=page)
             self._bubble.setAttribute(Qt.WA_TransparentForMouseEvents)
